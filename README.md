@@ -3,7 +3,7 @@
 Send and receive files, links and text with Android phones (Quick Share), Packet, rquickshare
 and other computers running this plugin.
 
-![Choosing a device to send to, an incoming request, and receive mode](screenshot.png)
+![Choosing a device to send to, an incoming request, a transfer in progress, and the history](screenshot.png)
 
 ## Setup
 
@@ -61,8 +61,8 @@ dms ipc call quickShare status
 - Sharing files without a shared network needs NetworkManager and Wi-Fi. If the temporary network can't be joined,
   they go over Bluetooth, which is slow. It has only been tried with a Samsung tablet, both ways: 15 to 37 MB/s
   with Location on, 2 MB/s with it off.
-- Joining the temporary network usually takes about 5 seconds, but has taken 34. With Location off on the other device it often fails at first
-  and is retried, which can take up to 40 seconds.
+- Joining the temporary network usually takes about 5 seconds, but has taken 34. With Location off on the other device
+  it often fails at first and is retried, which can take up to 40 seconds.
 - Sharing this way with phones that aren't from Samsung hasn't been tried yet. Neither has the case where this computer
   has to make the temporary network.
 - Folders can't be sent. Zip them first.
