@@ -1,0 +1,332 @@
+{
+  "There's no text in the clipboard": {
+    "There's no text in the clipboard": "W schowku nie ma tekstu"
+  },
+  "Copied to clipboard": {
+    "Copied to clipboard": "Skopiowano do schowka"
+  },
+  "Quick Share": {
+    "Quick Share": "Quick Share"
+  },
+  "The Quick Share service isn't running.": {
+    "The Quick Share service isn't running.": "Usługa Quick Share nie działa."
+  },
+  "Sent to %1": {
+    "Sent to %1": "Wysłano do: %1"
+  },
+  "%1 declined": {
+    "%1 declined": "%1 – odrzucono"
+  },
+  "Couldn't send to %1": {
+    "Couldn't send to %1": "Nie udało się wysłać do: %1"
+  },
+  "Transfer from %1 didn't finish": {
+    "Transfer from %1 didn't finish": "Przesyłanie z %1 nie zostało ukończone"
+  },
+  "Your Wi-Fi is paused while you share with %1": {
+    "Your Wi-Fi is paused while you share with %1": "Twoje Wi-Fi jest wstrzymane na czas udostępniania z %1"
+  },
+  "Back on your usual Wi-Fi": {
+    "Back on your usual Wi-Fi": "Z powrotem w Twojej zwykłej sieci Wi-Fi"
+  },
+  "Couldn't get back on your Wi-Fi. Pick it again in the network settings.": {
+    "Couldn't get back on your Wi-Fi. Pick it again in the network settings.": "Nie udało się wrócić do Twojej sieci Wi-Fi. Wybierz ją ponownie w ustawieniach sieci."
+  },
+  "qshare isn't installed.": {
+    "qshare isn't installed.": "qshare nie jest zainstalowany."
+  },
+  "Lost the connection to the Quick Share service.": {
+    "Lost the connection to the Quick Share service.": "Utracono połączenie z usługą Quick Share."
+  },
+  "Choose files to share": {
+    "Choose files to share": "Wybierz pliki do udostępnienia"
+  },
+  "Visible to nearby devices": {
+    "Visible to nearby devices": "Widoczny dla urządzeń w pobliżu"
+  },
+  "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.": {
+    "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.": "Pozwala urządzeniom w Twojej sieci, a przy włączonym Bluetooth także w pobliżu, znaleźć ten komputer. Nadal musisz akceptować każde przesyłanie, z wyjątkiem urządzeń akceptowanych zawsze."
+  },
+  "Name shown to others": {
+    "Name shown to others": "Nazwa widoczna dla innych"
+  },
+  "This computer's host name": {
+    "This computer's host name": "Nazwa hosta tego komputera"
+  },
+  "Save received files in": {
+    "Save received files in": "Zapisuj odebrane pliki w"
+  },
+  "Your Downloads folder": {
+    "Your Downloads folder": "Twój folder Pobrane"
+  },
+  "Port": {
+    "Port": "Port"
+  },
+  "If you use a firewall, allow this TCP port. 0 picks a random one each time.": {
+    "If you use a firewall, allow this TCP port. 0 picks a random one each time.": "Jeśli używasz zapory, zezwól na ten port TCP. 0 za każdym razem wybiera losowy."
+  },
+  "Only share over": {
+    "Only share over": "Udostępniaj tylko przez"
+  },
+  "Names of network connections, such as wlan0 eth0. Useful to leave out a VPN or a public network.": {
+    "Names of network connections, such as wlan0 eth0. Useful to leave out a VPN or a public network.": "Nazwy połączeń sieciowych, np. wlan0 eth0. Przydatne, aby pominąć VPN lub sieć publiczną."
+  },
+  "Every network connection": {
+    "Every network connection": "Każde połączenie sieciowe"
+  },
+  "Use Bluetooth": {
+    "Use Bluetooth": "Używaj Bluetooth"
+  },
+  "Helps devices find each other, and lets you share with ones that aren't on your network. Larger files pause your Wi-Fi until they have arrived. This never turns Bluetooth on by itself.": {
+    "Helps devices find each other, and lets you share with ones that aren't on your network. Larger files pause your Wi-Fi until they have arrived. This never turns Bluetooth on by itself.": "Pomaga urządzeniom się znaleźć i pozwala udostępniać tym spoza Twojej sieci. Większe pliki wstrzymują Wi-Fi, dopóki nie dotrą. Bluetooth nigdy nie jest włączany samoczynnie."
+  },
+  "Keep a history": {
+    "Keep a history": "Zachowuj historię"
+  },
+  "Remembers the last 200 transfers, including texts and links. Turning this off deletes them.": {
+    "Remembers the last 200 transfers, including texts and links. Turning this off deletes them.": "Pamięta ostatnie 200 przesyłań, w tym teksty i linki. Wyłączenie usuwa je."
+  },
+  "Always accepted devices": {
+    "Always accepted devices": "Urządzenia zawsze akceptowane"
+  },
+  "Recognised by name and network card, and only on the network where you allowed it.": {
+    "Recognised by name and network card, and only on the network where you allowed it.": "Rozpoznawane po nazwie i karcie sieciowej, tylko w sieci, w której na to zezwolono."
+  },
+  "None. You can add a device when it asks to share something.": {
+    "None. You can add a device when it asks to share something.": "Brak. Możesz dodać urządzenie, gdy poprosi o udostępnienie."
+  },
+  "Ask again from now on": {
+    "Ask again from now on": "Od teraz pytaj ponownie"
+  },
+  "Starting…": {
+    "Starting…": "Uruchamianie…"
+  },
+  "Not running": {
+    "Not running": "Nie działa"
+  },
+  "Someone wants to share": {
+    "Someone wants to share": "Ktoś chce coś udostępnić"
+  },
+  "Wi-Fi paused": {
+    "Wi-Fi paused": "Wi-Fi wstrzymane"
+  },
+  "Sharing…": {
+    "Sharing…": "Udostępnianie…"
+  },
+  "Ready to receive": {
+    "Ready to receive": "Gotowy do odbioru"
+  },
+  "Visible": {
+    "Visible": "Widoczny"
+  },
+  "Hidden": {
+    "Hidden": "Ukryty"
+  },
+  "Quick Share needs qshare": {
+    "Quick Share needs qshare": "Quick Share wymaga qshare"
+  },
+  "Run this once, then enable the plugin again:\n\n%1": {
+    "Run this once, then enable the plugin again:\n\n%1": "Uruchom to raz, a potem ponownie włącz wtyczkę:\n\n%1"
+  },
+  "%1 files": {
+    "%1 files": "Pliki: %1"
+  },
+  "Wi-Fi network %1": {
+    "Wi-Fi network %1": "Sieć Wi-Fi %1"
+  },
+  "Received from %1": {
+    "Received from %1": "Odebrano od: %1"
+  },
+  "Declined, from %1": {
+    "Declined, from %1": "Odrzucono, od: %1"
+  },
+  "Declined by %1": {
+    "Declined by %1": "Odrzucone przez: %1"
+  },
+  "Cancelled, %1": {
+    "Cancelled, %1": "Anulowano, %1"
+  },
+  "Didn't finish, %1": {
+    "Didn't finish, %1": "Nie ukończono, %1"
+  },
+  "History is turned off in the plugin settings.": {
+    "History is turned off in the plugin settings.": "Historia jest wyłączona w ustawieniach wtyczki."
+  },
+  "Nothing shared yet": {
+    "Nothing shared yet": "Nic jeszcze nie udostępniono"
+  },
+  "Show in folder": {
+    "Show in folder": "Pokaż w folderze"
+  },
+  "Open link": {
+    "Open link": "Otwórz link"
+  },
+  "Copy": {
+    "Copy": "Kopiuj"
+  },
+  "Remove from history": {
+    "Remove from history": "Usuń z historii"
+  },
+  "Clear history": {
+    "Clear history": "Wyczyść historię"
+  },
+  "Receive": {
+    "Receive": "Odbierz"
+  },
+  "Send": {
+    "Send": "Wyślij"
+  },
+  "History": {
+    "History": "Historia"
+  },
+  "Phone": {
+    "Phone": "Telefon"
+  },
+  "Tablet": {
+    "Tablet": "Tablet"
+  },
+  "Computer": {
+    "Computer": "Komputer"
+  },
+  "Device": {
+    "Device": "Urządzenie"
+  },
+  "What do you want to send?": {
+    "What do you want to send?": "Co chcesz wysłać?"
+  },
+  "Clipboard": {
+    "Clipboard": "Schowek"
+  },
+  "Files": {
+    "Files": "Pliki"
+  },
+  "You can also drop files on the bar icon.": {
+    "You can also drop files on the bar icon.": "Możesz też upuścić pliki na ikonę paska."
+  },
+  "Selected files": {
+    "Selected files": "Wybrane pliki"
+  },
+  "Text to send": {
+    "Text to send": "Tekst do wysłania"
+  },
+  "Clear": {
+    "Clear": "Wyczyść"
+  },
+  "Add": {
+    "Add": "Dodaj"
+  },
+  "Send to nearby devices": {
+    "Send to nearby devices": "Wyślij do urządzeń w pobliżu"
+  },
+  "Looking for nearby devices…": {
+    "Looking for nearby devices…": "Szukanie urządzeń w pobliżu…"
+  },
+  "Phone missing? Unlock it and set Quick Share on it to be visible to everyone. Turn on Bluetooth if it's on another network.": {
+    "Phone missing? Unlock it and set Quick Share on it to be visible to everyone. Turn on Bluetooth if it's on another network.": "Nie widać telefonu? Odblokuj go i ustaw w nim Quick Share jako widoczne dla wszystkich. Włącz Bluetooth, jeśli jest w innej sieci."
+  },
+  "Pauses Wi-Fi": {
+    "Pauses Wi-Fi": "Wstrzymuje Wi-Fi"
+  },
+  "Bluetooth": {
+    "Bluetooth": "Bluetooth"
+  },
+  "Nearby devices see this computer as “%1”": {
+    "Nearby devices see this computer as “%1”": "Urządzenia w pobliżu widzą ten komputer jako „%1”"
+  },
+  "Hidden from nearby devices": {
+    "Hidden from nearby devices": "Ukryty przed urządzeniami w pobliżu"
+  },
+  "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.": {
+    "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.": "Inna aplikacja, np. Packet, może używać tego portu. Zamknij ją lub wybierz inny port w ustawieniach wtyczki."
+  },
+  "Try again": {
+    "Try again": "Spróbuj ponownie"
+  },
+  "Going back to your usual Wi-Fi…": {
+    "Going back to your usual Wi-Fi…": "Powrót do Twojej zwykłej sieci Wi-Fi…"
+  },
+  "Your Wi-Fi is paused while this computer is connected straight to %1. It comes back by itself.": {
+    "Your Wi-Fi is paused while this computer is connected straight to %1. It comes back by itself.": "Twoje Wi-Fi jest wstrzymane, gdy ten komputer łączy się bezpośrednio z %1. Wróci samo."
+  },
+  "%1/s, %2 left": {
+    "%1/s, %2 left": "%1/s, pozostało %2"
+  },
+  "%1 of %2": {
+    "%1 of %2": "%1 z %2"
+  },
+  "direct Wi-Fi": {
+    "direct Wi-Fi": "bezpośrednie Wi-Fi"
+  },
+  "Bluetooth, this is slow": {
+    "Bluetooth, this is slow": "Bluetooth, to jest wolne"
+  },
+  "Connecting over Bluetooth…": {
+    "Connecting over Bluetooth…": "Łączenie przez Bluetooth…"
+  },
+  "Connecting…": {
+    "Connecting…": "Łączenie…"
+  },
+  "Wants to share with you": {
+    "Wants to share with you": "Chce Ci coś udostępnić"
+  },
+  "Waiting for them to accept": {
+    "Waiting for them to accept": "Oczekiwanie na akceptację"
+  },
+  "Asking for a direct Wi-Fi connection…": {
+    "Asking for a direct Wi-Fi connection…": "Prośba o bezpośrednie połączenie Wi-Fi…"
+  },
+  "Making a Wi-Fi network for them…": {
+    "Making a Wi-Fi network for them…": "Tworzenie sieci Wi-Fi dla drugiego urządzenia…"
+  },
+  "Switching to its Wi-Fi…": {
+    "Switching to its Wi-Fi…": "Przełączanie na jego Wi-Fi…"
+  },
+  "Received": {
+    "Received": "Odebrano"
+  },
+  "Sent": {
+    "Sent": "Wysłano"
+  },
+  "Declined": {
+    "Declined": "Odrzucono"
+  },
+  "Cancelled": {
+    "Cancelled": "Anulowano"
+  },
+  "Stopped before it finished": {
+    "Stopped before it finished": "Zatrzymano przed końcem"
+  },
+  "PIN %1": {
+    "PIN %1": "PIN %1"
+  },
+  "Remove from list": {
+    "Remove from list": "Usuń z listy"
+  },
+  "Cancel": {
+    "Cancel": "Anuluj"
+  },
+  "Accept request?": {
+    "Accept request?": "Zaakceptować prośbę?"
+  },
+  "Slow connection. Next time, turn on Location on %1 to make it much faster.": {
+    "Slow connection. Next time, turn on Location on %1 to make it much faster.": "Wolne połączenie. Następnym razem włącz lokalizację na %1, aby było znacznie szybciej."
+  },
+  "Always accept from this device on this network": {
+    "Always accept from this device on this network": "Zawsze akceptuj z tego urządzenia w tej sieci"
+  },
+  "Decline": {
+    "Decline": "Odrzuć"
+  },
+  "Accept": {
+    "Accept": "Akceptuj"
+  },
+  "Copy password": {
+    "Copy password": "Kopiuj hasło"
+  },
+  "On the other device, share something with Quick Share and pick “%1”.": {
+    "On the other device, share something with Quick Share and pick “%1”.": "Na drugim urządzeniu udostępnij coś przez Quick Share i wybierz „%1”."
+  },
+  "Stop": {
+    "Stop": "Zatrzymaj"
+  }
+}

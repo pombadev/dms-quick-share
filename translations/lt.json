@@ -1,0 +1,332 @@
+{
+  "There's no text in the clipboard": {
+    "There's no text in the clipboard": "Iškarpinėje nėra teksto"
+  },
+  "Copied to clipboard": {
+    "Copied to clipboard": "Nukopijuota į iškarpinę"
+  },
+  "Quick Share": {
+    "Quick Share": "Quick Share"
+  },
+  "The Quick Share service isn't running.": {
+    "The Quick Share service isn't running.": "„Quick Share“ tarnyba neveikia."
+  },
+  "Sent to %1": {
+    "Sent to %1": "Išsiųsta: %1"
+  },
+  "%1 declined": {
+    "%1 declined": "%1 atmetė"
+  },
+  "Couldn't send to %1": {
+    "Couldn't send to %1": "Nepavyko išsiųsti: %1"
+  },
+  "Transfer from %1 didn't finish": {
+    "Transfer from %1 didn't finish": "Siuntimas iš %1 nebaigtas"
+  },
+  "Your Wi-Fi is paused while you share with %1": {
+    "Your Wi-Fi is paused while you share with %1": "Jūsų „Wi-Fi“ pristabdytas, kol dalijatės su %1"
+  },
+  "Back on your usual Wi-Fi": {
+    "Back on your usual Wi-Fi": "Vėl prisijungta prie įprasto „Wi-Fi“"
+  },
+  "Couldn't get back on your Wi-Fi. Pick it again in the network settings.": {
+    "Couldn't get back on your Wi-Fi. Pick it again in the network settings.": "Nepavyko grįžti į jūsų „Wi-Fi“. Pasirinkite jį iš naujo tinklo nustatymuose."
+  },
+  "qshare isn't installed.": {
+    "qshare isn't installed.": "qshare neįdiegta."
+  },
+  "Lost the connection to the Quick Share service.": {
+    "Lost the connection to the Quick Share service.": "Nutrūko ryšys su „Quick Share“ tarnyba."
+  },
+  "Choose files to share": {
+    "Choose files to share": "Pasirinkite failus, kuriais dalysitės"
+  },
+  "Visible to nearby devices": {
+    "Visible to nearby devices": "Matomas netoliese esantiems įrenginiams"
+  },
+  "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.": {
+    "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.": "Leidžia jūsų tinklo įrenginiams, o įjungus „Bluetooth“ ir esantiems netoliese, rasti šį kompiuterį. Kiekvieną siuntimą vis tiek turėsite priimti, išskyrus iš visada priimamų įrenginių."
+  },
+  "Name shown to others": {
+    "Name shown to others": "Kitiems rodomas pavadinimas"
+  },
+  "This computer's host name": {
+    "This computer's host name": "Šio kompiuterio pavadinimas tinkle"
+  },
+  "Save received files in": {
+    "Save received files in": "Gautus failus įrašyti į"
+  },
+  "Your Downloads folder": {
+    "Your Downloads folder": "Jūsų atsisiuntimų aplankas"
+  },
+  "Port": {
+    "Port": "Prievadas"
+  },
+  "If you use a firewall, allow this TCP port. 0 picks a random one each time.": {
+    "If you use a firewall, allow this TCP port. 0 picks a random one each time.": "Jei naudojate užkardą, leiskite šį TCP prievadą. 0 kaskart parenka atsitiktinį."
+  },
+  "Only share over": {
+    "Only share over": "Dalytis tik per"
+  },
+  "Names of network connections, such as wlan0 eth0. Useful to leave out a VPN or a public network.": {
+    "Names of network connections, such as wlan0 eth0. Useful to leave out a VPN or a public network.": "Tinklo jungčių pavadinimai, pvz., wlan0 eth0. Naudinga norint praleisti VPN ar viešą tinklą."
+  },
+  "Every network connection": {
+    "Every network connection": "Visos tinklo jungtys"
+  },
+  "Use Bluetooth": {
+    "Use Bluetooth": "Naudoti „Bluetooth“"
+  },
+  "Helps devices find each other, and lets you share with ones that aren't on your network. Larger files pause your Wi-Fi until they have arrived. This never turns Bluetooth on by itself.": {
+    "Helps devices find each other, and lets you share with ones that aren't on your network. Larger files pause your Wi-Fi until they have arrived. This never turns Bluetooth on by itself.": "Padeda įrenginiams rasti vieniems kitus ir leidžia dalytis su esančiais ne jūsų tinkle. Didesni failai pristabdo „Wi-Fi“, kol bus gauti. „Bluetooth“ niekada neįjungiamas savaime."
+  },
+  "Keep a history": {
+    "Keep a history": "Saugoti istoriją"
+  },
+  "Remembers the last 200 transfers, including texts and links. Turning this off deletes them.": {
+    "Remembers the last 200 transfers, including texts and links. Turning this off deletes them.": "Įsimena paskutinius 200 siuntimų, įskaitant tekstus ir nuorodas. Išjungus jie ištrinami."
+  },
+  "Always accepted devices": {
+    "Always accepted devices": "Visada priimami įrenginiai"
+  },
+  "Recognised by name and network card, and only on the network where you allowed it.": {
+    "Recognised by name and network card, and only on the network where you allowed it.": "Atpažįstami pagal pavadinimą ir tinklo plokštę, tik tame tinkle, kuriame leidote."
+  },
+  "None. You can add a device when it asks to share something.": {
+    "None. You can add a device when it asks to share something.": "Nėra. Įrenginį galite pridėti, kai jis paprašys kuo nors pasidalyti."
+  },
+  "Ask again from now on": {
+    "Ask again from now on": "Nuo šiol vėl klausti"
+  },
+  "Starting…": {
+    "Starting…": "Paleidžiama…"
+  },
+  "Not running": {
+    "Not running": "Neveikia"
+  },
+  "Someone wants to share": {
+    "Someone wants to share": "Kažkas nori pasidalyti"
+  },
+  "Wi-Fi paused": {
+    "Wi-Fi paused": "„Wi-Fi“ pristabdytas"
+  },
+  "Sharing…": {
+    "Sharing…": "Dalijamasi…"
+  },
+  "Ready to receive": {
+    "Ready to receive": "Paruošta gauti"
+  },
+  "Visible": {
+    "Visible": "Matomas"
+  },
+  "Hidden": {
+    "Hidden": "Paslėptas"
+  },
+  "Quick Share needs qshare": {
+    "Quick Share needs qshare": "„Quick Share“ reikia qshare"
+  },
+  "Run this once, then enable the plugin again:\n\n%1": {
+    "Run this once, then enable the plugin again:\n\n%1": "Paleiskite tai vieną kartą, tada vėl įjunkite papildinį:\n\n%1"
+  },
+  "%1 files": {
+    "%1 files": "Failų: %1"
+  },
+  "Wi-Fi network %1": {
+    "Wi-Fi network %1": "„Wi-Fi“ tinklas %1"
+  },
+  "Received from %1": {
+    "Received from %1": "Gauta iš %1"
+  },
+  "Declined, from %1": {
+    "Declined, from %1": "Atmesta, iš %1"
+  },
+  "Declined by %1": {
+    "Declined by %1": "Atmetė %1"
+  },
+  "Cancelled, %1": {
+    "Cancelled, %1": "Atšaukta, %1"
+  },
+  "Didn't finish, %1": {
+    "Didn't finish, %1": "Nebaigta, %1"
+  },
+  "History is turned off in the plugin settings.": {
+    "History is turned off in the plugin settings.": "Istorija išjungta papildinio nustatymuose."
+  },
+  "Nothing shared yet": {
+    "Nothing shared yet": "Dar niekuo nesidalyta"
+  },
+  "Show in folder": {
+    "Show in folder": "Rodyti aplanke"
+  },
+  "Open link": {
+    "Open link": "Atverti nuorodą"
+  },
+  "Copy": {
+    "Copy": "Kopijuoti"
+  },
+  "Remove from history": {
+    "Remove from history": "Pašalinti iš istorijos"
+  },
+  "Clear history": {
+    "Clear history": "Išvalyti istoriją"
+  },
+  "Receive": {
+    "Receive": "Gauti"
+  },
+  "Send": {
+    "Send": "Siųsti"
+  },
+  "History": {
+    "History": "Istorija"
+  },
+  "Phone": {
+    "Phone": "Telefonas"
+  },
+  "Tablet": {
+    "Tablet": "Planšetė"
+  },
+  "Computer": {
+    "Computer": "Kompiuteris"
+  },
+  "Device": {
+    "Device": "Įrenginys"
+  },
+  "What do you want to send?": {
+    "What do you want to send?": "Ką norite siųsti?"
+  },
+  "Clipboard": {
+    "Clipboard": "Iškarpinė"
+  },
+  "Files": {
+    "Files": "Failai"
+  },
+  "You can also drop files on the bar icon.": {
+    "You can also drop files on the bar icon.": "Failus taip pat galite nutempti ant juostos piktogramos."
+  },
+  "Selected files": {
+    "Selected files": "Pasirinkti failai"
+  },
+  "Text to send": {
+    "Text to send": "Siunčiamas tekstas"
+  },
+  "Clear": {
+    "Clear": "Išvalyti"
+  },
+  "Add": {
+    "Add": "Pridėti"
+  },
+  "Send to nearby devices": {
+    "Send to nearby devices": "Siųsti netoliese esantiems įrenginiams"
+  },
+  "Looking for nearby devices…": {
+    "Looking for nearby devices…": "Ieškoma netoliese esančių įrenginių…"
+  },
+  "Phone missing? Unlock it and set Quick Share on it to be visible to everyone. Turn on Bluetooth if it's on another network.": {
+    "Phone missing? Unlock it and set Quick Share on it to be visible to everyone. Turn on Bluetooth if it's on another network.": "Nerandate telefono? Atrakinkite jį ir nustatykite, kad „Quick Share“ būtų matoma visiems. Įjunkite „Bluetooth“, jei jis kitame tinkle."
+  },
+  "Pauses Wi-Fi": {
+    "Pauses Wi-Fi": "Pristabdo „Wi-Fi“"
+  },
+  "Bluetooth": {
+    "Bluetooth": "Bluetooth"
+  },
+  "Nearby devices see this computer as “%1”": {
+    "Nearby devices see this computer as “%1”": "Netoliese esantys įrenginiai šį kompiuterį mato kaip „%1“"
+  },
+  "Hidden from nearby devices": {
+    "Hidden from nearby devices": "Paslėptas nuo netoliese esančių įrenginių"
+  },
+  "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.": {
+    "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.": "Šį prievadą gali naudoti kita programa, pvz., „Packet“. Uždarykite ją arba pasirinkite kitą prievadą papildinio nustatymuose."
+  },
+  "Try again": {
+    "Try again": "Bandyti dar kartą"
+  },
+  "Going back to your usual Wi-Fi…": {
+    "Going back to your usual Wi-Fi…": "Grįžtama į įprastą „Wi-Fi“…"
+  },
+  "Your Wi-Fi is paused while this computer is connected straight to %1. It comes back by itself.": {
+    "Your Wi-Fi is paused while this computer is connected straight to %1. It comes back by itself.": "Jūsų „Wi-Fi“ pristabdytas, kol šis kompiuteris tiesiogiai prijungtas prie %1. Jis sugrįš savaime."
+  },
+  "%1/s, %2 left": {
+    "%1/s, %2 left": "%1/s, liko %2"
+  },
+  "%1 of %2": {
+    "%1 of %2": "%1 iš %2"
+  },
+  "direct Wi-Fi": {
+    "direct Wi-Fi": "tiesioginis „Wi-Fi“"
+  },
+  "Bluetooth, this is slow": {
+    "Bluetooth, this is slow": "„Bluetooth“, tai lėta"
+  },
+  "Connecting over Bluetooth…": {
+    "Connecting over Bluetooth…": "Jungiamasi per „Bluetooth“…"
+  },
+  "Connecting…": {
+    "Connecting…": "Jungiamasi…"
+  },
+  "Wants to share with you": {
+    "Wants to share with you": "Nori su jumis pasidalyti"
+  },
+  "Waiting for them to accept": {
+    "Waiting for them to accept": "Laukiama, kol priims"
+  },
+  "Asking for a direct Wi-Fi connection…": {
+    "Asking for a direct Wi-Fi connection…": "Prašoma tiesioginio „Wi-Fi“ ryšio…"
+  },
+  "Making a Wi-Fi network for them…": {
+    "Making a Wi-Fi network for them…": "Kitam įrenginiui kuriamas „Wi-Fi“ tinklas…"
+  },
+  "Switching to its Wi-Fi…": {
+    "Switching to its Wi-Fi…": "Persijungiama į jo „Wi-Fi“…"
+  },
+  "Received": {
+    "Received": "Gauta"
+  },
+  "Sent": {
+    "Sent": "Išsiųsta"
+  },
+  "Declined": {
+    "Declined": "Atmesta"
+  },
+  "Cancelled": {
+    "Cancelled": "Atšaukta"
+  },
+  "Stopped before it finished": {
+    "Stopped before it finished": "Sustojo nebaigus"
+  },
+  "PIN %1": {
+    "PIN %1": "PIN %1"
+  },
+  "Remove from list": {
+    "Remove from list": "Pašalinti iš sąrašo"
+  },
+  "Cancel": {
+    "Cancel": "Atšaukti"
+  },
+  "Accept request?": {
+    "Accept request?": "Priimti prašymą?"
+  },
+  "Slow connection. Next time, turn on Location on %1 to make it much faster.": {
+    "Slow connection. Next time, turn on Location on %1 to make it much faster.": "Lėtas ryšys. Kitą kartą įrenginyje %1 įjunkite vietovę, kad būtų daug greičiau."
+  },
+  "Always accept from this device on this network": {
+    "Always accept from this device on this network": "Visada priimti iš šio įrenginio šiame tinkle"
+  },
+  "Decline": {
+    "Decline": "Atmesti"
+  },
+  "Accept": {
+    "Accept": "Priimti"
+  },
+  "Copy password": {
+    "Copy password": "Kopijuoti slaptažodį"
+  },
+  "On the other device, share something with Quick Share and pick “%1”.": {
+    "On the other device, share something with Quick Share and pick “%1”.": "Kitame įrenginyje dalykitės per „Quick Share“ ir pasirinkite „%1“."
+  },
+  "Stop": {
+    "Stop": "Stabdyti"
+  }
+}

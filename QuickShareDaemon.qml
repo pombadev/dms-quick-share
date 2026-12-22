@@ -431,7 +431,7 @@ PluginComponent {
             ToastService.showError(I18n.trFor("quickShare", "Transfer from %1 didn't finish").arg(device));
             break;
         case "wifi_away":
-            ToastService.showInfo(I18n.trFor("quickShare", "Your Wi-Fi is paused while files go to %1").arg(device));
+            ToastService.showInfo(I18n.trFor("quickShare", "Your Wi-Fi is paused while you share with %1").arg(device));
             break;
         case "wifi_back":
             ToastService.showInfo(I18n.trFor("quickShare", "Back on your usual Wi-Fi"));
