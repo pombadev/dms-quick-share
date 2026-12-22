@@ -46,7 +46,6 @@ dms ipc call quickShare status
 
 ## Limits
 
-- This is an early version. Transfers have been tested between two copies of the helper, not yet with a real phone.
 - Transfers go over the local network only: no Wi-Fi Direct, hotspot or Bluetooth transfer.
 - Folders can't be sent. Zip them first.
 - "Contacts only" and "Your devices" visibility need a Google account and aren't supported.
