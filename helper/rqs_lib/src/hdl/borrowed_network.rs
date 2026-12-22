@@ -11,14 +11,17 @@ use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 use tokio::process::{Child, ChildStdin, Command};
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::time::timeout;
+use tokio::time::{Instant, sleep, timeout};
 
 pub const GUARD_ARGUMENT: &str = "--wifi-guard";
 
 const PROFILE_NAME: &str = "Quick Share (temporary)";
 const NO_PROFILE: &str = "none";
-const JOIN_SECONDS: &str = "13";
-const JOIN_ATTEMPTS: usize = 3;
+const JOIN_ATTEMPTS: usize = 5;
+/// Leaves room for two searches of three seconds each: after a failure NetworkManager searches again
+const SEARCH_TIMEOUT: Duration = Duration::from_secs(8);
+const ADDRESS_TIMEOUT: Duration = Duration::from_secs(12);
+const POLL_INTERVAL: Duration = Duration::from_millis(200);
 const RETURN_SECONDS: &str = "20";
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
@@ -32,6 +35,12 @@ pub struct Credentials {
     pub port: u16,
     /// In MHz
     pub frequency: Option<u32>,
+}
+
+impl Credentials {
+    pub fn is_on_slow_band(&self) -> bool {
+        self.frequency.is_some_and(|it| it < 3000)
+    }
 }
 
 #[derive(Debug)]
@@ -146,24 +155,66 @@ impl Joiner {
         Ok(socket)
     }
 
-    /// Starting over helps when replies got lost on the way: a single attempt gives up too slowly.
+    /// After repeated failures the network is ignored for ten seconds or more, so starting over is
+    /// quicker.
     async fn connect_to_wifi(&self) -> Result<(), anyhow::Error> {
-        let up = [
-            "--wait",
-            JOIN_SECONDS,
-            "connection",
-            "up",
-            "uuid",
-            &self.profile,
-        ];
-        for _ in 1..JOIN_ATTEMPTS {
-            match nmcli(&up).await {
-                Ok(_) => return Ok(()),
-                Err(e) => warn!("Joining the network failed: {e:#}"),
+        let up = ["--wait", "0", "connection", "up", "uuid", &self.profile];
+        for attempt in 1..=JOIN_ATTEMPTS {
+            nmcli(&up).await?;
+            if self.connects().await? {
+                info!("Joined the network at attempt {attempt}");
+                return Ok(());
             }
         }
-        nmcli(&up).await?;
-        Ok(())
+        bail!("No connection after {JOIN_ATTEMPTS} attempts")
+    }
+
+    async fn connects(&self) -> Result<bool, anyhow::Error> {
+        let show = [
+            "-g",
+            "GENERAL.STATE,GENERAL.CON-UUID",
+            "device",
+            "show",
+            &self.interface,
+        ];
+        let start = Instant::now();
+        loop {
+            let step = join_step(&nmcli(&show).await?, &self.profile);
+            let limit = match step {
+                JoinStep::Done => return Ok(true),
+                JoinStep::Searching => SEARCH_TIMEOUT,
+                JoinStep::GettingAddress => ADDRESS_TIMEOUT,
+            };
+            if start.elapsed() > limit {
+                return Ok(false);
+            }
+            sleep(POLL_INTERVAL).await;
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum JoinStep {
+    Searching,
+    GettingAddress,
+    Done,
+}
+
+/// Reads the state number and the profile that `nmcli` prints on separate lines.
+fn join_step(device: &str, profile: &str) -> JoinStep {
+    const IP_CONFIG: u32 = 70;
+    const ACTIVATED: u32 = 100;
+    let mut lines = device.lines();
+    let state = lines
+        .next()
+        .and_then(|it| it.split(' ').next()?.parse().ok());
+    if lines.next() != Some(profile) {
+        return JoinStep::Searching;
+    }
+    match state {
+        Some(ACTIVATED) => JoinStep::Done,
+        Some(IP_CONFIG..ACTIVATED) => JoinStep::GettingAddress,
+        _ => JoinStep::Searching,
     }
 }
 
@@ -244,6 +295,28 @@ async fn active_profile(interface: &str) -> Result<Option<String>, anyhow::Error
     Ok(Some(uuid.trim().to_string()).filter(|it| !it.is_empty() && it != "--"))
 }
 
+/// In MHz
+pub async fn current_frequency() -> Option<i32> {
+    let networks = nmcli(&[
+        "-t",
+        "-f",
+        "IN-USE,FREQ",
+        "device",
+        "wifi",
+        "list",
+        "--rescan",
+        "no",
+    ])
+    .await
+    .ok()?;
+    frequency_in_use(&networks)
+}
+
+fn frequency_in_use(networks: &str) -> Option<i32> {
+    let line = networks.lines().find_map(|it| it.strip_prefix("*:"))?;
+    line.split_whitespace().next()?.parse().ok()
+}
+
 fn band_and_channel(frequency: u32) -> Option<(&'static str, u32)> {
     match frequency {
         2412..=2472 => Some(("bg", (frequency - 2407) / 5)),
@@ -287,6 +360,30 @@ mod tests {
             None
         );
         assert_eq!(pick_interface(""), None);
+    }
+
+    #[test]
+    fn finds_the_frequency_in_use() {
+        let networks = " :2412 MHz\n*:5785 MHz\n :5180 MHz";
+        assert_eq!(frequency_in_use(networks), Some(5785));
+        assert_eq!(frequency_in_use(" :2412 MHz"), None);
+    }
+
+    #[test]
+    fn only_the_own_profile_counts_as_joined() {
+        let step = |device| join_step(device, "ours");
+        assert_eq!(step("100 (connected)\nhome"), JoinStep::Searching);
+        assert_eq!(
+            step("50 (connecting (configuring))\nours"),
+            JoinStep::Searching
+        );
+        assert_eq!(
+            step("70 (connecting (getting IP configuration))\nours"),
+            JoinStep::GettingAddress
+        );
+        assert_eq!(step("100 (connected)\nours"), JoinStep::Done);
+        assert_eq!(step("30 (disconnected)\n"), JoinStep::Searching);
+        assert_eq!(step(""), JoinStep::Searching);
     }
 
     #[test]

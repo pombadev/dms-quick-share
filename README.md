@@ -34,7 +34,8 @@ Packet uses the same port by default, so close it or pick another port in the pl
   The phone has to be visible to everyone in its own Quick Share settings.
 - **Not on the same network? (experimental)** With Bluetooth on, nearby devices are listed anyway. Texts and links go over
   Bluetooth. For files, the other device makes a temporary Wi-Fi network and this computer joins it, so your own
-  Wi-Fi is paused until the files are sent. The popout shows each step. Keep Quick Share open on the other device.
+  Wi-Fi is paused until the files are sent. The popout shows each step. Keep Quick Share open on the other device, and
+  turn on Location there: without it, Android picks a slower and less reliable Wi-Fi band.
 - **Hide:** the switch in the popout, or the Control Center tile.
 
 From scripts or keybinds:
@@ -51,8 +52,10 @@ dms ipc call quickShare status
 
 - Receiving only works on the same network. Sending also works without one.
 - Sending files without a shared network needs NetworkManager and Wi-Fi. If the temporary network can't be joined,
-  they go over Bluetooth, which is slow. It has only been tried with a Samsung tablet, at about 2 MB/s.
-- Joining the temporary network often fails at first and is retried, so it can take from 5 to over 30 seconds.
+  they go over Bluetooth, which is slow. It has only been tried with a Samsung tablet: about 37 MB/s with
+  Location on, 2 MB/s with it off.
+- Joining the temporary network takes about 5 seconds. With Location off on the other device it often fails at first
+  and is retried, which can take up to 40 seconds.
 - Only devices that announce their Bluetooth address can be found that way.
 - Folders can't be sent. Zip them first.
 - "Contacts only" and "Your devices" visibility need a Google account and aren't supported.

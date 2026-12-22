@@ -28,7 +28,9 @@ StyledRect {
     readonly property bool received: incoming && phase === "finished"
     readonly property bool isLink: content === "url" && Format.isWebLink(text)
 
-    readonly property bool isPreparing: phase === "connecting" || route === "asking_for_network" || route === "joining_network"
+    readonly property bool isPreparing: phase === "connecting" || route === "asking_for_network" || isJoining
+    readonly property bool isJoining: route === "joining_network" || route === "joining_slow_network"
+    property bool onSlowBand: false
     readonly property string progressText: I18n.trFor("quickShare", "%1 of %2").arg(Format.bytes(done)).arg(Format.bytes(total))
     readonly property string routeText: {
         switch (route) {
@@ -52,7 +54,7 @@ StyledRect {
         case "active":
             if (route === "asking_for_network")
                 return I18n.trFor("quickShare", "Asking for a direct Wi-Fi connection…");
-            if (route === "joining_network")
+            if (isJoining)
                 return I18n.trFor("quickShare", "Switching to its Wi-Fi…");
             return progressText + routeText;
         case "finished":
@@ -84,6 +86,14 @@ StyledRect {
             return text;
         }
     }
+
+    function noteSlowBand() {
+        if (route === "joining_slow_network")
+            onSlowBand = true;
+    }
+
+    onRouteChanged: noteSlowBand()
+    Component.onCompleted: noteSlowBand()
 
     implicitHeight: column.implicitHeight + Theme.spacingL * 2
     radius: Theme.cornerRadiusXL
@@ -209,6 +219,16 @@ StyledRect {
                 font.pixelSize: Theme.fontSizeMedium
                 color: Theme.surfaceText
             }
+        }
+
+        StyledText {
+            width: parent.width
+            visible: root.onSlowBand && root.phase === "active"
+            text: I18n.trFor("quickShare", "Slow connection. Next time, turn on Location on %1 to make it much faster.").arg(root.device)
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceVariantText
         }
 
         Row {

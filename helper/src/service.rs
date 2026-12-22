@@ -318,6 +318,7 @@ fn route_of(route: channel::Route) -> Route {
         channel::Route::Bluetooth => Route::Bluetooth,
         channel::Route::AskingForNetwork => Route::AskingForNetwork,
         channel::Route::JoiningNetwork => Route::JoiningNetwork,
+        channel::Route::JoiningSlowNetwork => Route::JoiningSlowNetwork,
         channel::Route::OwnNetwork => Route::OwnNetwork,
         channel::Route::BluetoothOnly => Route::BluetoothOnly,
     }

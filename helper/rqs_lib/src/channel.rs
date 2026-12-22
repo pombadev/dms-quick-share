@@ -27,6 +27,8 @@ pub enum Route {
     /// Waiting for the other device to make a network
     AskingForNetwork,
     JoiningNetwork,
+    /// The same, but it's on the band that Bluetooth uses too
+    JoiningSlowNetwork,
     OwnNetwork,
     /// No network could be used, so files go over Bluetooth
     BluetoothOnly,

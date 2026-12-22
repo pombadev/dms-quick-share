@@ -20,7 +20,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::broadcast::{Receiver, Sender};
 use tokio::time::{Instant, timeout};
 
-use super::borrowed_network::{BorrowedNetwork, Credentials};
+use super::borrowed_network::{BorrowedNetwork, Credentials, current_frequency};
 use super::info::{InternalFileInfo, TransferMetadata, TransferPayload, TransferPayloadKind};
 use super::{BoxedLink, InnerState, TextPayloadInfo, TextPayloadType, TransferState};
 use crate::channel::{
@@ -307,6 +307,11 @@ impl OutboundRequest {
             && matches!(self.payload, OutboundPayload::Files(_))
             && is_only_connection()
             && BorrowedNetwork::is_possible().await;
+        let metadata = if self.wants_own_network {
+            Some(join_only_metadata(current_frequency().await))
+        } else {
+            None
+        };
         let medium = if self.wants_own_network {
             Medium::WifiDirect
         } else if self.uses_bluetooth {
@@ -331,7 +336,7 @@ impl OutboundRequest {
                         .serialize(),
                     ),
                     mediums: vec![medium.into()],
-                    medium_metadata: self.wants_own_network.then(join_only_metadata),
+                    medium_metadata: metadata,
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -1381,7 +1386,12 @@ impl OutboundRequest {
         let network = BorrowedNetwork::prepare().await?;
         let joiner = network.joiner();
         self.network = Some(network);
-        self.set_route(Route::JoiningNetwork);
+        info!("Joining a network on {:?} MHz", credentials.frequency);
+        self.set_route(if credentials.is_on_slow_band() {
+            Route::JoiningSlowNetwork
+        } else {
+            Route::JoiningNetwork
+        });
         self.announce(channel::Message::Wifi(Wifi::Away));
 
         let introduction = introduction(&self.endpoint_id, offer.supports_disabling_encryption());
@@ -1824,10 +1834,11 @@ async fn cancel_requested(receiver: &mut Receiver<ChannelMessage>, id: &str) {
 }
 
 /// Tells the other device that it's the one that has to make a network.
-fn join_only_metadata() -> MediumMetadata {
+fn join_only_metadata(ap_frequency: Option<i32>) -> MediumMetadata {
     const WITH_PASSWORD: i32 = 1;
     MediumMetadata {
         supports_5_ghz: Some(true),
+        ap_frequency,
         medium_role: Some(MediumRole {
             support_wifi_direct_group_owner: Some(false),
             support_wifi_direct_group_client: Some(true),

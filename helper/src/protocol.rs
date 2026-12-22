@@ -53,6 +53,7 @@ pub enum Route {
     Bluetooth,
     AskingForNetwork,
     JoiningNetwork,
+    JoiningSlowNetwork,
     /// The other device's own network
     OwnNetwork,
     /// Files over Bluetooth, because no network could be used
