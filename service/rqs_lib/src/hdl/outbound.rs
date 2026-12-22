@@ -19,22 +19,23 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::broadcast::{Receiver, Sender};
 use tokio::time::{Instant, timeout};
 
-use super::borrowed_network::{BorrowedNetwork, Credentials, current_frequency};
+use super::borrowed_network::{BorrowedNetwork, current_frequency};
 use super::info::{InternalFileInfo, TransferMetadata, TransferPayload, TransferPayloadKind};
-use super::{BoxedLink, InnerState, TextPayloadInfo, TextPayloadType, TransferState};
+use super::network_change::{self, NewLink, Offer, join_only_metadata, network_change_frame};
+use super::{BoxedLink, InnerState, PartialLength, TextPayloadInfo, TextPayloadType, TransferState};
 use crate::channel::{
     self, ChannelMessage, MessageClient, Route, TransferAction, TransferKind, Wifi,
 };
 use crate::location_nearby_connections::bandwidth_upgrade_negotiation_frame::upgrade_path_info::Medium;
 use crate::location_nearby_connections::bandwidth_upgrade_negotiation_frame::{
-    ClientIntroduction, EventType, UpgradePathInfo,
+    EventType, UpgradePathInfo,
 };
 use crate::location_nearby_connections::connection_response_frame::ResponseStatus;
 use crate::location_nearby_connections::payload_transfer_frame::{
     PacketType, PayloadChunk, PayloadHeader, payload_header,
 };
 use crate::location_nearby_connections::{
-    BandwidthUpgradeNegotiationFrame, KeepAliveFrame, MediumMetadata, MediumRole, OfflineFrame,
+    BandwidthUpgradeNegotiationFrame, KeepAliveFrame, OfflineFrame,
     PayloadTransferFrame,
 };
 use crate::manager::is_only_connection;
@@ -90,9 +91,8 @@ pub struct OutboundRequest {
     early_offer: Option<UpgradePathInfo>,
     network: Option<BorrowedNetwork>,
     /// Takes over from `link` once both sides are done with it
-    next_link: Option<BoxedLink>,
-    /// The other device leaves encryption to the network it made, whose password it sent encrypted
-    next_link_is_plain: bool,
+    next_link: Option<NewLink>,
+    has_left_bluetooth: bool,
     is_plain: bool,
     awaits_goodbye: bool,
     deadline: Option<Instant>,
@@ -161,7 +161,7 @@ impl OutboundRequest {
             early_offer: None,
             network: None,
             next_link: None,
-            next_link_is_plain: false,
+            has_left_bluetooth: false,
             is_plain: false,
             awaits_goodbye: false,
             deadline: None,
@@ -907,11 +907,12 @@ impl OutboundRequest {
                 .await;
 
                 if self.wants_own_network {
-                    self.set_route(Route::AskingForNetwork);
-                    self.deadline = Some(Instant::now() + NETWORK_OFFER_TIMEOUT);
-                    if let Some(offer) = self.early_offer.take() {
-                        self.move_to_own_network(offer).await?;
-                    }
+                    self.wait_for_network();
+                }
+                if let Some(offer) = self.early_offer.take() {
+                    return self.change_network(offer).await;
+                }
+                if self.wants_own_network {
                     return Ok(());
                 }
                 self.send_payload().await?;
@@ -963,7 +964,7 @@ impl OutboundRequest {
     }
 
     async fn send_everything(&mut self) -> Result<(), anyhow::Error> {
-        let is_on_bluetooth = self.uses_bluetooth && self.network.is_none();
+        let is_on_bluetooth = self.uses_bluetooth && !self.has_left_bluetooth;
         let chunk_size = if is_on_bluetooth {
             BLUETOOTH_CHUNK_SIZE
         } else {
@@ -1300,6 +1301,11 @@ impl OutboundRequest {
         self.stay_on_bluetooth().await
     }
 
+    fn wait_for_network(&mut self) {
+        self.set_route(Route::AskingForNetwork);
+        self.deadline = Some(Instant::now() + NETWORK_OFFER_TIMEOUT);
+    }
+
     async fn stay_on_bluetooth(&mut self) -> Result<(), anyhow::Error> {
         self.wants_own_network = false;
         self.set_route(Route::BluetoothOnly);
@@ -1314,10 +1320,14 @@ impl OutboundRequest {
         match negotiation.event_type() {
             EventType::UpgradePathAvailable => {
                 let offer = negotiation.upgrade_path_info.unwrap_or_default();
-                if !self.wants_own_network || self.next_link.is_some() {
+                let is_shared =
+                    matches!(network_change::read_offer(&offer), Ok(Offer::SharedNetwork(_)));
+                let is_wanted = self.wants_own_network
+                    || is_shared && matches!(self.payload, OutboundPayload::Files(_));
+                if !is_wanted || self.has_left_bluetooth || self.next_link.is_some() {
                     self.refuse_network(offer).await
                 } else if is_accepted {
-                    self.move_to_own_network(offer).await
+                    self.change_network(offer).await
                 } else {
                     self.early_offer = Some(offer);
                     Ok(())
@@ -1341,25 +1351,29 @@ impl OutboundRequest {
                 let goodbye = self.disconnection().await;
                 self.state.encryption_done = true;
                 goodbye?;
-                let mut old_link = std::mem::replace(&mut self.link, next_link);
+                let mut old_link = std::mem::replace(&mut self.link, next_link.link);
                 // Hanging up at once can lose what was just written
                 tokio::spawn(async move {
                     let _ = timeout(Duration::from_secs(2), old_link.read(&mut [0; 64])).await;
                 });
-                self.is_plain = self.next_link_is_plain;
-                self.set_route(Route::OwnNetwork);
+                self.is_plain = next_link.is_plain;
+                self.has_left_bluetooth = true;
+                self.set_route(if self.network.is_some() {
+                    Route::OwnNetwork
+                } else {
+                    Route::SharedNetwork
+                });
                 self.send_payload().await
             }
             _ => Ok(()),
         }
     }
 
-    async fn move_to_own_network(&mut self, offer: UpgradePathInfo) -> Result<(), anyhow::Error> {
+    async fn change_network(&mut self, offer: UpgradePathInfo) -> Result<(), anyhow::Error> {
         self.deadline = None;
         match self.join_offered_network(&offer).await {
             Ok(link) => {
                 self.next_link = Some(link);
-                self.next_link_is_plain = offer.supports_disabling_encryption();
                 self.deadline = Some(Instant::now() + HANDOVER_TIMEOUT);
                 self.send_network_change(EventType::LastWriteToPriorChannel, None)
                     .await
@@ -1368,7 +1382,13 @@ impl OutboundRequest {
             Err(e) => {
                 warn!("Couldn't use the other device's network: {e:#}");
                 self.return_to_own_network().await;
+                let was_shared =
+                    matches!(network_change::read_offer(&offer), Ok(Offer::SharedNetwork(_)));
                 self.refuse_network(offer).await?;
+                if was_shared && self.wants_own_network {
+                    self.wait_for_network();
+                    return Ok(());
+                }
                 self.stay_on_bluetooth().await
             }
         }
@@ -1377,8 +1397,14 @@ impl OutboundRequest {
     async fn join_offered_network(
         &mut self,
         offer: &UpgradePathInfo,
-    ) -> Result<BoxedLink, anyhow::Error> {
-        let credentials = wifi_direct_credentials(offer)?;
+    ) -> Result<NewLink, anyhow::Error> {
+        let credentials = match network_change::read_offer(offer)? {
+            Offer::SharedNetwork(address) => {
+                let socket = network_change::connect(address).await?;
+                return network_change::introduce(socket, offer, self.endpoint_id).await;
+            }
+            Offer::ItsNetwork(credentials) => credentials,
+        };
         if !is_only_connection() {
             return Err(anyhow!("Another transfer needs the current network"));
         }
@@ -1393,17 +1419,8 @@ impl OutboundRequest {
         });
         self.announce(channel::Message::Wifi(Wifi::Away));
 
-        let introduction = introduction(&self.endpoint_id, offer.supports_disabling_encryption());
-        let needs_reply = offer.supports_client_introduction_ack();
         let id = self.state.id.clone();
-        let join = async {
-            let mut socket = joiner.join(&credentials).await?;
-            socket.write_all(&introduction).await?;
-            if needs_reply {
-                timeout(HANDOVER_TIMEOUT, read_introduction_reply(&mut socket)).await??;
-            }
-            Ok::<_, anyhow::Error>(socket)
-        };
+        let join = network_change::join(joiner, credentials, offer.clone(), self.endpoint_id);
         tokio::pin!(join);
         let mut keep_alive = tokio::time::interval(KEEP_ALIVE_INTERVAL);
         let joined = loop {
@@ -1414,7 +1431,7 @@ impl OutboundRequest {
             }
         };
         match joined {
-            Some(socket) => Ok(Box::new(socket?)),
+            Some(link) => link,
             None => {
                 self.update_state(|e| e.state = TransferState::Cancelled, true)
                     .await;
@@ -1781,27 +1798,6 @@ impl OutboundRequest {
     }
 }
 
-/// Keeps what was read so far, so waiting for a frame can be interrupted without losing bytes
-#[derive(Debug, Default)]
-struct PartialLength {
-    bytes: [u8; 4],
-    filled: usize,
-}
-
-impl PartialLength {
-    async fn read(&mut self, link: &mut BoxedLink) -> Result<[u8; 4], anyhow::Error> {
-        while self.filled < self.bytes.len() {
-            let count = link.read(&mut self.bytes[self.filled..]).await?;
-            if count == 0 {
-                return Err(anyhow!("The other device hung up"));
-            }
-            self.filled += count;
-        }
-        self.filled = 0;
-        Ok(self.bytes)
-    }
-}
-
 async fn cancel_requested(receiver: &mut Receiver<ChannelMessage>, id: &str) {
     loop {
         match receiver.recv().await {
@@ -1816,88 +1812,4 @@ async fn cancel_requested(receiver: &mut Receiver<ChannelMessage>, id: &str) {
             _ => {}
         }
     }
-}
-
-/// Tells the other device that it's the one that has to make a network.
-fn join_only_metadata(ap_frequency: Option<i32>) -> MediumMetadata {
-    const WITH_PASSWORD: i32 = 1;
-    MediumMetadata {
-        supports_5_ghz: Some(true),
-        ap_frequency,
-        medium_role: Some(MediumRole {
-            support_wifi_direct_group_owner: Some(false),
-            support_wifi_direct_group_client: Some(true),
-            support_wifi_hotspot_host: Some(false),
-            support_wifi_hotspot_client: Some(false),
-        }),
-        supported_wifi_direct_auth_types: vec![WITH_PASSWORD],
-        ..Default::default()
-    }
-}
-
-fn wifi_direct_credentials(offer: &UpgradePathInfo) -> Result<Credentials, anyhow::Error> {
-    let details = offer
-        .wifi_direct_credentials
-        .as_ref()
-        .filter(|_| offer.medium() == Medium::WifiDirect)
-        .ok_or_else(|| anyhow!("A kind of network that can't be used here"))?;
-    let gateway: std::net::Ipv4Addr = details.gateway().parse()?;
-    if !gateway.is_private() || details.ssid().is_empty() || details.password().is_empty() {
-        return Err(anyhow!("The network's details are incomplete"));
-    }
-    Ok(Credentials {
-        ssid: details.ssid().into(),
-        password: details.password().into(),
-        gateway: gateway.to_string(),
-        port: details.port().try_into()?,
-        frequency: details.frequency().try_into().ok(),
-    })
-}
-
-fn network_change_frame(negotiation: BandwidthUpgradeNegotiationFrame) -> OfflineFrame {
-    OfflineFrame {
-        version: Some(location_nearby_connections::offline_frame::Version::V1.into()),
-        v1: Some(location_nearby_connections::V1Frame {
-            r#type: Some(
-                location_nearby_connections::v1_frame::FrameType::BandwidthUpgradeNegotiation
-                    .into(),
-            ),
-            bandwidth_upgrade_negotiation: Some(negotiation),
-            ..Default::default()
-        }),
-    }
-}
-
-/// The first thing said on a new connection, before encryption carries over to it
-fn introduction(endpoint_id: &[u8; 4], is_plain: bool) -> Vec<u8> {
-    let frame = network_change_frame(BandwidthUpgradeNegotiationFrame {
-        event_type: Some(EventType::ClientIntroduction.into()),
-        client_introduction: Some(ClientIntroduction {
-            endpoint_id: Some(String::from_utf8_lossy(endpoint_id).into_owned()),
-            supports_disabling_encryption: Some(is_plain),
-        }),
-        ..Default::default()
-    })
-    .encode_to_vec();
-    [&(frame.len() as u32).to_be_bytes(), frame.as_slice()].concat()
-}
-
-async fn read_introduction_reply(
-    socket: &mut (impl tokio::io::AsyncRead + Unpin),
-) -> Result<(), anyhow::Error> {
-    const MAX_REPLY: u32 = 4096;
-    let length = socket.read_u32().await?;
-    if length > MAX_REPLY {
-        return Err(anyhow!("Unexpected reply on the new network"));
-    }
-    let mut reply = vec![0; length as usize];
-    socket.read_exact(&mut reply).await?;
-    let event = OfflineFrame::decode(reply.as_slice())?
-        .v1
-        .and_then(|it| it.bandwidth_upgrade_negotiation)
-        .map(|it| it.event_type());
-    if event != Some(EventType::ClientIntroductionAck) {
-        return Err(anyhow!("Unexpected reply on the new network"));
-    }
-    Ok(())
 }

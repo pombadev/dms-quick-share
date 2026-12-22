@@ -17,6 +17,8 @@ mod blea;
 pub use blea::*;
 #[cfg(all(feature = "experimental", target_os = "linux"))]
 pub mod bluetooth;
+#[cfg(all(feature = "experimental", target_os = "linux"))]
+pub mod bluetooth_receiver;
 pub mod borrowed_network;
 mod link;
 pub use link::*;
@@ -27,6 +29,9 @@ mod mdns_discovery;
 pub use mdns_discovery::*;
 mod mdns;
 pub use mdns::*;
+mod nearby_advertisement;
+mod nearby_socket;
+pub(crate) mod network_change;
 mod outbound;
 pub use outbound::*;
 

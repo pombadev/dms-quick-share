@@ -12,10 +12,9 @@ use prost::Message;
 use rand::Rng;
 use sha2::{Digest, Sha256, Sha512};
 use tokio::io::AsyncWriteExt;
-use tokio::net::TcpStream;
 use tokio::sync::broadcast::{Receiver, Sender};
 
-use super::{InnerState, TransferState};
+use super::{BoxedLink, InnerState, PartialLength, TransferState};
 use crate::channel::{self, ChannelMessage, MessageClient, TransferAction, TransferKind};
 use crate::hdl::TextPayloadInfo;
 use crate::hdl::info::{InternalFileInfo, TransferMetadata, TransferPayload, TransferPayloadKind};
@@ -40,6 +39,10 @@ use crate::utils::{
 };
 use crate::{location_nearby_connections, sharing_nearby};
 
+mod leave_bluetooth;
+pub use leave_bluetooth::BluetoothOrigin;
+use leave_bluetooth::LeavingBluetooth;
+
 type HmacSha256 = Hmac<Sha256>;
 
 const SANE_FRAME_LENGTH: i32 = 5 * 1024 * 1024;
@@ -47,7 +50,11 @@ const SANITY_DURATION: Duration = Duration::from_micros(10);
 
 #[derive(Debug)]
 pub struct InboundRequest {
-    socket: TcpStream,
+    socket: BoxedLink,
+    frame_length: PartialLength,
+    /// Set for a transfer that started over Bluetooth
+    leaving: Option<LeavingBluetooth>,
+    is_plain: bool,
     pub state: InnerState,
     sender: Sender<ChannelMessage>,
     receiver: Receiver<ChannelMessage>,
@@ -64,12 +71,27 @@ impl Drop for InboundRequest {
     }
 }
 
+async fn next_step(leaving: &mut Option<LeavingBluetooth>) -> leave_bluetooth::StepEvent {
+    match leaving {
+        Some(leaving) => leaving.next_event().await,
+        None => std::future::pending().await,
+    }
+}
+
 impl InboundRequest {
-    pub fn new(socket: TcpStream, id: String, sender: Sender<ChannelMessage>) -> Self {
+    pub fn new(
+        socket: BoxedLink,
+        bluetooth: Option<BluetoothOrigin>,
+        id: String,
+        sender: Sender<ChannelMessage>,
+    ) -> Self {
         let receiver = sender.subscribe();
 
         Self {
             socket,
+            frame_length: Default::default(),
+            leaving: bluetooth.map(LeavingBluetooth::new),
+            is_plain: false,
             state: InnerState {
                 id,
                 server_seq: 0,
@@ -84,9 +106,6 @@ impl InboundRequest {
     }
 
     pub async fn handle(&mut self) -> Result<(), anyhow::Error> {
-        // Buffer for the 4-byte length
-        let mut length_buf = [0u8; 4];
-
         tokio::select! {
             i = self.receiver.recv() => {
                 match i {
@@ -136,10 +155,11 @@ impl InboundRequest {
                     }
                 }
             },
-            h = stream_read_exact(&mut self.socket, &mut length_buf) => {
-                h?;
-
-                self._handle(length_buf).await?
+            event = next_step(&mut self.leaving) => {
+                self.process_step(event).await?;
+            }
+            length = self.frame_length.read(&mut self.socket) => {
+                self._handle(length?).await?
             }
         }
 
@@ -157,7 +177,10 @@ impl InboundRequest {
         // Allocate buffer for the actual message and read it
         let mut frame_data = vec![0u8; msg_length];
         stream_read_exact(&mut self.socket, &mut frame_data).await?;
+        self.process_frame(frame_data).await
+    }
 
+    pub async fn process_frame(&mut self, frame_data: Vec<u8>) -> Result<(), anyhow::Error> {
         let current_state = &self.state;
         // Now determine what will be the request type based on current state
         match current_state.state {
@@ -216,6 +239,11 @@ impl InboundRequest {
                     false,
                 )
                 .await;
+                self.start_leaving_bluetooth();
+            }
+            _ if self.is_plain => {
+                let offline = OfflineFrame::decode(&*frame_data)?;
+                self.process_offline_frame(offline).await?;
             }
             _ => {
                 debug!("Handling SecureMessage frame");
@@ -228,7 +256,7 @@ impl InboundRequest {
     }
 
     fn process_connection_request(
-        &self,
+        &mut self,
         frame: &location_nearby_connections::OfflineFrame,
     ) -> Result<RemoteDeviceInfo, anyhow::Error> {
         let v1_frame = frame
@@ -248,6 +276,10 @@ impl InboundRequest {
             .connection_request
             .as_ref()
             .ok_or_else(|| anyhow!("Missing required fields"))?;
+
+        if let Some(leaving) = &mut self.leaving {
+            leaving.learn(connection_request);
+        }
 
         let endpoint_info = connection_request
             .endpoint_info
@@ -439,6 +471,12 @@ impl InboundRequest {
             )));
         }
 
+        // Android only makes a network for the systems that Google has an app for
+        let system = if self.started_over_bluetooth() {
+            location_nearby_connections::os_info::OsType::Windows
+        } else {
+            location_nearby_connections::os_info::OsType::Linux
+        };
         let response = location_nearby_connections::OfflineFrame {
 			version: Some(location_nearby_connections::offline_frame::Version::V1.into()),
 			v1: Some(location_nearby_connections::V1Frame {
@@ -446,7 +484,7 @@ impl InboundRequest {
 				connection_response: Some(location_nearby_connections::ConnectionResponseFrame {
 					response: Some(location_nearby_connections::connection_response_frame::ResponseStatus::Accept.into()),
 					os_info: Some(location_nearby_connections::OsInfo {
-						r#type: Some(location_nearby_connections::os_info::OsType::Linux.into())
+						r#type: Some(system.into())
 					}),
 					..Default::default()
 				}),
@@ -510,6 +548,10 @@ impl InboundRequest {
         }
 
         let offline = location_nearby_connections::OfflineFrame::decode(d2d_msg.message())?;
+        self.process_offline_frame(offline).await
+    }
+
+    async fn process_offline_frame(&mut self, offline: OfflineFrame) -> Result<(), anyhow::Error> {
         let v1_frame = offline
             .v1
             .as_ref()
@@ -675,8 +717,7 @@ impl InboundRequest {
                                     true,
                                 )
                                 .await;
-                                self.disconnection().await?;
-                                return Err(anyhow!(crate::errors::AppError::NotAnError));
+                                return self.hang_up_when_done().await;
                             } else {
                                 let inner_frame = sharing_nearby::Frame::decode(buffer.as_slice())?;
                                 self.process_transfer_setup(&inner_frame).await?;
@@ -747,8 +788,7 @@ impl InboundRequest {
                                     true,
                                 )
                                 .await;
-                                self.disconnection().await?;
-                                return Err(anyhow!(crate::errors::AppError::NotAnError));
+                                return self.hang_up_when_done().await;
                             }
                         }
                     }
@@ -763,7 +803,19 @@ impl InboundRequest {
                     }
                 }
             }
+            location_nearby_connections::v1_frame::FrameType::BandwidthUpgradeNegotiation
+                if self.started_over_bluetooth() =>
+            {
+                let negotiation = v1_frame
+                    .bandwidth_upgrade_negotiation
+                    .clone()
+                    .ok_or_else(|| anyhow!("Missing required fields"))?;
+                self.process_network_change(negotiation).await?;
+            }
             location_nearby_connections::v1_frame::FrameType::KeepAlive => {
+                if v1_frame.keep_alive.as_ref().is_some_and(|it| it.ack()) {
+                    return Ok(());
+                }
                 trace!("Sending keepalive");
                 self.send_keepalive(true).await?;
             }
@@ -1030,6 +1082,7 @@ impl InboundRequest {
             .await?;
         }
 
+        self.show_route();
         Ok(())
     }
 
@@ -1043,6 +1096,14 @@ impl InboundRequest {
         };
 
         self.send_encrypted_frame(&frame).await
+    }
+
+    /// Over Bluetooth a goodbye means that something went wrong; there, devices just hang up.
+    async fn hang_up_when_done(&mut self) -> Result<(), anyhow::Error> {
+        if !self.started_over_bluetooth() {
+            self.disconnection().await?;
+        }
+        Err(anyhow!(crate::errors::AppError::NotAnError))
     }
 
     async fn disconnection(&mut self) -> Result<(), anyhow::Error> {
@@ -1113,6 +1174,7 @@ impl InboundRequest {
         )
         .await;
 
+        self.leave_bluetooth_once_accepted();
         Ok(())
     }
 
@@ -1284,6 +1346,9 @@ impl InboundRequest {
     }
 
     async fn encrypt_and_send(&mut self, frame: &OfflineFrame) -> Result<(), anyhow::Error> {
+        if self.is_plain {
+            return self.send_frame(frame.encode_to_vec()).await;
+        }
         let d2d_msg = DeviceToDeviceMessage {
             sequence_number: Some(self.get_server_seq_inc().await),
             message: Some(frame.encode_to_vec()),

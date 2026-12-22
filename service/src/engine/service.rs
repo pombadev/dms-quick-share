@@ -336,6 +336,8 @@ fn apply_message(
 fn route_of(route: channel::Route) -> Route {
     match route {
         channel::Route::Bluetooth => Route::Bluetooth,
+        channel::Route::SharedNetwork => Route::Network,
+        channel::Route::MakingNetwork => Route::MakingNetwork,
         channel::Route::AskingForNetwork => Route::AskingForNetwork,
         channel::Route::JoiningNetwork => Route::JoiningNetwork,
         channel::Route::JoiningSlowNetwork => Route::JoiningSlowNetwork,

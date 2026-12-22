@@ -22,8 +22,8 @@ use crate::utils::parse_endpoint_info;
 /// Marks an address in `SendInfo::addr` as a Bluetooth one
 pub const ADDRESS_PREFIX: &str = "bt:";
 
-const ADVERTISEMENT_UUID: u16 = 0xFEF3;
-const SERVICE_ID_HASH: [u8; 3] = [0xFC, 0x9F, 0x5E];
+pub(super) const ADVERTISEMENT_UUID: u16 = 0xFEF3;
+pub(super) const SERVICE_ID_HASH: [u8; 3] = [0xFC, 0x9F, 0x5E];
 /// Name-based UUID of "NearbySharing"
 const SERVICE_UUID: Uuid = uuid!("a82efa21-ae5c-3dde-9bbc-f16da7b16c5a");
 const SDP_PSM: u16 = 1;

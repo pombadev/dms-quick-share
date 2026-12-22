@@ -3,10 +3,13 @@
 //! Getting back is the job of a separate guard process. It acts as soon as its stdin closes, which
 //! also happens when this process crashes or is killed.
 
+use std::net::Ipv4Addr;
 use std::process::Stdio;
 use std::time::Duration;
 
 use anyhow::{Context, anyhow, bail};
+use rand::Rng;
+use rand::distr::Alphanumeric;
 use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 use tokio::process::{Child, ChildStdin, Command};
@@ -22,6 +25,10 @@ const JOIN_ATTEMPTS: usize = 5;
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(8);
 const ADDRESS_TIMEOUT: Duration = Duration::from_secs(12);
 const POLL_INTERVAL: Duration = Duration::from_millis(200);
+/// The middle channel of the band that every device has and every country allows
+const HOSTED_CHANNEL: &str = "6";
+const HOSTED_FREQUENCY: i32 = 2437;
+const HOST_SECONDS: &str = "20";
 const RETURN_SECONDS: &str = "20";
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
@@ -43,6 +50,15 @@ impl Credentials {
     }
 }
 
+/// A network this computer made for one transfer
+pub struct HostedNetwork {
+    pub ssid: String,
+    pub password: String,
+    pub gateway: Ipv4Addr,
+    /// In MHz
+    pub frequency: i32,
+}
+
 #[derive(Debug)]
 pub struct BorrowedNetwork {
     interface: String,
@@ -54,6 +70,9 @@ pub struct BorrowedNetwork {
 impl BorrowedNetwork {
     /// Whether this computer has Wi-Fi that can be moved to another network
     pub async fn is_possible() -> bool {
+        if cfg!(test) {
+            return false;
+        }
         match movable_interface().await {
             Ok(_) => true,
             Err(e) => {
@@ -155,6 +174,66 @@ impl Joiner {
         Ok(socket)
     }
 
+    /// Makes a network of its own, with a password that is never used again.
+    pub async fn host(&self) -> Result<HostedNetwork, anyhow::Error> {
+        let can_host = nmcli(&["-g", "WIFI-PROPERTIES.AP", "device", "show", &self.interface]).await?;
+        if can_host.trim() != "yes" {
+            bail!("This Wi-Fi card can't make a network");
+        }
+        // Left over when joining the other device's network didn't work out
+        let _ = nmcli(&["connection", "delete", "uuid", &self.profile]).await;
+
+        let ssid = format!("DIRECT-{}", random_text(6));
+        let password = random_text(20);
+        nmcli(&[
+            "connection",
+            "add",
+            "save",
+            "no",
+            "type",
+            "wifi",
+            "ifname",
+            &self.interface,
+            "con-name",
+            PROFILE_NAME,
+            "connection.uuid",
+            &self.profile,
+            "autoconnect",
+            "no",
+            "ssid",
+            &ssid,
+            "wifi.mode",
+            "ap",
+            "wifi.band",
+            "bg",
+            "wifi.channel",
+            HOSTED_CHANNEL,
+            "wifi-sec.key-mgmt",
+            "wpa-psk",
+            "wifi-sec.proto",
+            "rsn",
+            "wifi-sec.pairwise",
+            "ccmp",
+            "wifi-sec.group",
+            "ccmp",
+            "wifi-sec.psk",
+            &password,
+            "ipv4.method",
+            "shared",
+            "ipv6.method",
+            "disabled",
+        ])
+        .await?;
+        nmcli(&["--wait", HOST_SECONDS, "connection", "up", "uuid", &self.profile]).await?;
+        let addresses = nmcli(&["-g", "IP4.ADDRESS", "device", "show", &self.interface]).await?;
+        Ok(HostedNetwork {
+            ssid,
+            password,
+            gateway: first_address(&addresses).context("The new network has no address")?,
+            frequency: HOSTED_FREQUENCY,
+        })
+    }
+
     /// After repeated failures the network is ignored for ten seconds or more, so starting over is
     /// quicker.
     async fn connect_to_wifi(&self) -> Result<(), anyhow::Error> {
@@ -191,6 +270,18 @@ impl Joiner {
             sleep(POLL_INTERVAL).await;
         }
     }
+}
+
+fn random_text(length: usize) -> String {
+    rand::rng()
+        .sample_iter(Alphanumeric)
+        .take(length)
+        .map(char::from)
+        .collect()
+}
+
+fn first_address(addresses: &str) -> Option<Ipv4Addr> {
+    addresses.split('/').next()?.trim().parse().ok()
 }
 
 #[derive(Debug, PartialEq)]
@@ -360,6 +451,14 @@ mod tests {
             None
         );
         assert_eq!(pick_interface(""), None);
+    }
+
+    #[test]
+    fn reads_the_address_of_a_new_network() {
+        let address = Ipv4Addr::new(10, 42, 0, 1);
+        assert_eq!(first_address("10.42.0.1/24\n"), Some(address));
+        assert_eq!(first_address("10.42.0.1/24 | 10.43.0.1/24"), Some(address));
+        assert_eq!(first_address(""), None);
     }
 
     #[test]

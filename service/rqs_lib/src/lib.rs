@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex, RwLock};
 use anyhow::anyhow;
 use channel::ChannelMessage;
 #[cfg(all(feature = "experimental", target_os = "linux"))]
+use hdl::bluetooth_receiver::BluetoothReceiver;
+#[cfg(all(feature = "experimental", target_os = "linux"))]
 use hdl::BleAdvertiser;
 use hdl::MDnsDiscovery;
 use once_cell::sync::Lazy;
@@ -170,9 +172,34 @@ impl RQS {
             }
         }
 
+        let endpoint_info = utils::gen_endpoint_info(DeviceType::Laptop as u8, &self.get_device_name());
+
+        #[cfg(all(feature = "experimental", target_os = "linux"))]
+        if self.use_bluetooth {
+            let origin = hdl::BluetoothOrigin {
+                endpoint_id: endpoint_id[..4].try_into()?,
+                port: binded_addr.port(),
+            };
+            let endpoint_info = endpoint_info.clone();
+            let (sender, visibility) = (self.message_sender.clone(), self.visibility_receiver.clone());
+            let ctk = ctoken.clone();
+            tracker.spawn(async move {
+                let receiver =
+                    BluetoothReceiver::new(origin, &endpoint_info, sender, visibility).await;
+                let result = match receiver {
+                    Ok(receiver) => receiver.run(ctk).await,
+                    Err(e) => Err(e),
+                };
+                if let Err(e) = result {
+                    warn!("Phones on other networks can't find this computer: {e:#}");
+                }
+            });
+        }
+
         // Start MDnsServer in own "task"
         let mut mdns = MDnsServer::new(
             endpoint_id[..4].try_into()?,
+            &endpoint_info,
             binded_addr.port(),
             self.ble_sender.subscribe(),
             self.visibility_sender.clone(),

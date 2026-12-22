@@ -76,7 +76,9 @@ pub enum Route {
     AskingForNetwork,
     JoiningNetwork,
     JoiningSlowNetwork,
-    /// The other device's own network
+    /// This computer makes a network for the other device to join
+    MakingNetwork,
+    /// A network that is only there for this transfer
     OwnNetwork,
     /// Files over Bluetooth, because no network could be used
     BluetoothOnly,

@@ -24,11 +24,15 @@ pub struct MessageClient {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
     Bluetooth,
+    /// Moved to a network that both devices were on already
+    SharedNetwork,
     /// Waiting for the other device to make a network
     AskingForNetwork,
     JoiningNetwork,
     /// The same, but it's on the band that Bluetooth uses too
     JoiningSlowNetwork,
+    /// This computer is making a network for the other device to join
+    MakingNetwork,
     OwnNetwork,
     /// No network could be used, so files go over Bluetooth
     BluetoothOnly,
