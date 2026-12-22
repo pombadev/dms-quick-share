@@ -35,7 +35,7 @@ qshare receive                           # visible for ten minutes
 qshare visible on                        # on | off | toggle
 qshare accept                            # or decline, cancel
 qshare status --follow                   # --format text | json | waybar
-qshare settings                          # visible, name, download_dir, port, bluetooth, notifications
+qshare settings                          # visible, name, download_dir, port, interfaces, bluetooth, notifications, history
 ```
 
 Requests also arrive as notifications with Accept and Decline buttons, so no front end is needed.
@@ -79,10 +79,12 @@ The DMS plugin in [the folder above](..) is a complete example.
 
 ## Limits
 
-- Receiving only works on the same network. Sending also works without one (experimental): texts and links go over
-  Bluetooth, and for files this computer joins the other device's temporary Wi-Fi network, so your own Wi-Fi is paused
-  until they're sent. That needs NetworkManager, and has only been tried with a Samsung tablet.
-- Only devices that announce their Bluetooth address can be found that way.
+- Sharing without a shared network is experimental. Texts, links and small files go over Bluetooth. For larger ones, one
+  of the two makes a temporary Wi-Fi network, so your own Wi-Fi is paused until they have arrived. That needs
+  NetworkManager. Only sending to a Samsung tablet has been tried for real.
+- This computer only makes such a network itself when receiving. When sending, the phone has to.
+- With `interfaces` set, only those network connections are used. If none of them exists, nothing is reachable over the
+  network. Bluetooth and the temporary networks aren't affected.
 - Folders can't be sent. Zip them first.
 - "Contacts only" and "Your devices" visibility need a Google account and aren't supported.
 
@@ -101,7 +103,9 @@ The protocol code in `rqs_lib` is [nozwock's fork](https://github.com/nozwock/rq
 - Sending no longer blocks receiving, and failed connections are reported.
 - About one in 64 connections failed because of how keys were read. They no longer do.
 - Bluetooth is never switched on by itself, and can be left unused.
-- Devices can be found and reached over Bluetooth, and files can move to the receiver's Wi-Fi Direct network.
+- Devices can be found and reached over Bluetooth, and files can move to a temporary Wi-Fi network.
+- Phones without a shared network can find this computer and send to it. How they do that was learned from
+  [open-quickshare](https://github.com/ignotusbucius/open-quickshare) (GPL-3.0); the code here is our own.
 
 `make test` runs all tests. They use private buses and never touch the real desktop.
 
