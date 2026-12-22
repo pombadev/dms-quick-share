@@ -216,6 +216,16 @@ impl RQS {
             });
         }
 
+        #[cfg(all(feature = "experimental", target_os = "linux"))]
+        if self.use_bluetooth {
+            let (sender, ctk) = (sender.clone(), ctk.clone());
+            tracker.spawn(async move {
+                if let Err(e) = hdl::bluetooth::discover(sender, ctk).await {
+                    warn!("Couldn't look for devices over Bluetooth: {e:#}");
+                }
+            });
+        }
+
         let discovery = MDnsDiscovery::new(sender)?;
         tracker.spawn(async move { discovery.run(ctk.clone()).await });
 

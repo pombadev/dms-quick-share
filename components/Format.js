@@ -52,3 +52,32 @@ function deviceIcon(kind) {
         return "devices";
     }
 }
+
+const PICTURES = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif"];
+const FILE_ICONS = {
+    "movie": ["mp4", "mkv", "mov", "webm", "avi", "m4v"],
+    "music_note": ["mp3", "flac", "ogg", "opus", "wav", "m4a", "aac"],
+    "folder_zip": ["zip", "gz", "xz", "zst", "7z", "rar", "tar", "bz2"],
+    "picture_as_pdf": ["pdf"],
+    "android": ["apk"],
+    "image": PICTURES.concat(["heic", "heif", "tiff", "raw"])
+};
+
+function extension(path) {
+    const name = baseName(path);
+    const dot = name.lastIndexOf(".");
+    return dot > 0 ? name.substring(dot + 1).toLowerCase() : "";
+}
+
+function isPicture(path) {
+    return PICTURES.includes(extension(path));
+}
+
+function fileIcon(path) {
+    const wanted = extension(path);
+    return Object.keys(FILE_ICONS).find(icon => FILE_ICONS[icon].includes(wanted)) ?? "draft";
+}
+
+function toUrl(path) {
+    return "file://" + path.split("/").map(encodeURIComponent).join("/");
+}

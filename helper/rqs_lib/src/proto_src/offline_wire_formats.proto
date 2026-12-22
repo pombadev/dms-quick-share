@@ -190,6 +190,7 @@ message BandwidthUpgradeNegotiationFrame {
     CLIENT_INTRODUCTION = 4;
     UPGRADE_FAILURE = 5;
     CLIENT_INTRODUCTION_ACK = 6;
+    UPGRADE_PATH_REQUEST = 7;
   }
 
   // Accompanies UPGRADE_PATH_AVAILABLE and UPGRADE_FAILURE events.
@@ -269,6 +270,11 @@ message BandwidthUpgradeNegotiationFrame {
 
     // An ack will be sent after the CLIENT_INTRODUCTION frame.
     optional bool supports_client_introduction_ack = 9;
+    optional UpgradePathRequest upgrade_path_request = 10;
+    message UpgradePathRequest {
+      repeated Medium mediums = 1 [packed = true];
+      optional MediumMetadata medium_meta_data = 2;
+    }
   }
 
   // Accompanies CLIENT_INTRODUCTION events.
@@ -338,6 +344,14 @@ message MediumMetadata {
   optional WifiAwareUsableChannels wifi_aware_usable_channels = 10;
   // Usable WiFi Hotspot STA channels on the local device.
   optional WifiHotspotStaUsableChannels wifi_hotspot_sta_usable_channels = 11;
+  optional MediumRole medium_role = 12;
+  repeated int32 supported_wifi_direct_auth_types = 13 [packed = true];
+}
+message MediumRole {
+  optional bool support_wifi_direct_group_owner = 1;
+  optional bool support_wifi_direct_group_client = 2;
+  optional bool support_wifi_hotspot_host = 3;
+  optional bool support_wifi_hotspot_client = 4;
 }
 
 // Available channels on the local device.

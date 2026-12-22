@@ -20,11 +20,34 @@ pub struct MessageClient {
     pub metadata: Option<TransferMetadata>,
 }
 
+/// How a transfer that started over Bluetooth is getting its data across
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Route {
+    Bluetooth,
+    /// Waiting for the other device to make a network
+    AskingForNetwork,
+    JoiningNetwork,
+    OwnNetwork,
+    /// No network could be used, so files go over Bluetooth
+    BluetoothOnly,
+}
+
+/// What a transfer is doing to this computer's own Wi-Fi connection
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wifi {
+    Away,
+    Returning,
+    Back,
+    Stuck,
+}
+
 // TODO: This should be separate structs
 #[derive(Debug, Clone)]
 pub enum Message {
     Lib { action: TransferAction },
     Client(MessageClient),
+    Route(Route),
+    Wifi(Wifi),
 }
 
 impl Message {

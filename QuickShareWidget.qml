@@ -22,6 +22,8 @@ PluginComponent {
             return I18n.trFor("quickShare", "Not running");
         if (asking)
             return I18n.trFor("quickShare", "Someone wants to share");
+        if (daemon.wifiBorrowed)
+            return I18n.trFor("quickShare", "Wi-Fi paused") + (progressText ? " · " + progressText : "");
         if (sharing)
             return I18n.trFor("quickShare", "Sharing…") + (progressText ? " " + progressText : "");
         if (receiving)
@@ -31,9 +33,9 @@ PluginComponent {
 
     layerNamespacePlugin: "quick-share"
 
-    pillIcon: daemon?.problem ? "error" : asking ? "download" : receiving ? "wifi_tethering" : "share"
+    pillIcon: daemon?.problem ? "error" : asking ? "download" : receiving ? "wifi_tethering" : daemon?.wifiBorrowed ? "wifi_off" : "share"
     pillText: progressText
-    pillActive: asking || sharing || receiving
+    pillActive: asking || sharing || receiving || (daemon?.wifiBorrowed ?? false)
     pillIconColor: daemon?.problem ? Theme.error : pillActive ? Theme.widgetActiveIconColor : available ? Theme.widgetIconColor : Theme.withAlpha(Theme.widgetIconColor, 0.5)
     pillDropAction: drop => {
         if (!root.daemon || !drop.hasUrls || !root.daemon.stageFiles(drop.urls))

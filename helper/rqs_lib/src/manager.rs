@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use tokio::net::{TcpListener, TcpStream};
@@ -6,13 +7,35 @@ use tokio::sync::mpsc::Receiver;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
-use crate::channel::{self, ChannelMessage, MessageClient, TransferKind};
+use crate::channel::{self, ChannelMessage, MessageClient, Route, TransferKind};
 use crate::errors::AppError;
-use crate::hdl::{InboundRequest, OutboundPayload, OutboundRequest, TransferState};
+use crate::hdl::{BoxedLink, bluetooth, InboundRequest, OutboundPayload, OutboundRequest, TransferState};
 use crate::utils::RemoteDeviceInfo;
 
 const INNER_NAME: &str = "TcpServer";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+static OPEN_CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
+
+struct OpenConnection;
+
+impl OpenConnection {
+    fn new() -> Self {
+        OPEN_CONNECTIONS.fetch_add(1, Ordering::SeqCst);
+        Self
+    }
+}
+
+impl Drop for OpenConnection {
+    fn drop(&mut self) {
+        OPEN_CONNECTIONS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Changing networks would cut off any other transfer.
+pub(crate) fn is_only_connection() -> bool {
+    OPEN_CONNECTIONS.load(Ordering::SeqCst) <= 1
+}
 
 #[derive(Debug, Clone)]
 pub struct SendInfo {
@@ -82,6 +105,7 @@ impl TcpServer {
                             let csender = self.sender.clone();
 
                             tokio::spawn(async move {
+                                let _open = OpenConnection::new();
                                 let mut ir = InboundRequest::new(socket, remote_addr.to_string(), csender);
 
                                 loop {
@@ -131,12 +155,25 @@ impl TcpServer {
         si: SendInfo,
     ) -> Result<(), anyhow::Error> {
         debug!("{INNER_NAME}: Connecting to: {}", si.addr);
-        let socket = timeout(CONNECT_TIMEOUT, TcpStream::connect(si.addr.clone())).await??;
+        let _open = OpenConnection::new();
         let id = si.id.clone();
+        let bluetooth_address = si.addr.strip_prefix(bluetooth::ADDRESS_PREFIX);
+        let _quiet = bluetooth_address.map(|_| bluetooth::QuietAir::new());
+        let link: BoxedLink = match bluetooth_address {
+            Some(address) => {
+                let _ = sender.send(ChannelMessage {
+                    id: id.clone(),
+                    msg: channel::Message::Route(Route::Bluetooth),
+                });
+                Box::new(bluetooth::connect(address).await?)
+            }
+            None => Box::new(timeout(CONNECT_TIMEOUT, TcpStream::connect(si.addr.clone())).await??),
+        };
 
         let mut or = OutboundRequest::new(
             endpoint_id,
-            socket,
+            link,
+            bluetooth_address.is_some(),
             si.id,
             sender.clone(),
             si.ob,
@@ -184,6 +221,7 @@ impl TcpServer {
                 }
             }
         }
+        or.return_to_own_network().await;
 
         Ok(())
     }

@@ -50,6 +50,11 @@ PluginComponent {
     readonly property bool receiving: receiveSecondsLeft > 0
     readonly property bool effectiveVisible: wantVisible || receiving
 
+    // "away" and "returning" while a transfer has moved this computer's Wi-Fi to another device's network
+    property string wifiState: ""
+    property string wifiDevice: ""
+    readonly property bool wifiBorrowed: wifiState === "away" || wifiState === "returning"
+
     property var stagedFiles: []
     property string stagedText: ""
     readonly property bool hasStaged: stagedFiles.length > 0 || stagedText !== ""
@@ -275,6 +280,7 @@ PluginComponent {
             "transferId": event.id,
             "direction": event.direction,
             "phase": event.phase,
+            "route": event.route,
             "device": event.device,
             "deviceKind": event.device_kind,
             "pin": event.pin,
@@ -404,7 +410,8 @@ PluginComponent {
             deviceModel.append({
                 "deviceId": event.id,
                 "name": event.name,
-                "kind": event.kind
+                "kind": event.kind,
+                "via": event.via
             });
             break;
         case "device_gone":
@@ -413,11 +420,30 @@ PluginComponent {
         case "transfer":
             handleTransfer(event);
             break;
+        case "wifi":
+            handleWifi(event);
+            break;
         case "error":
             ToastService.showError(I18n.trFor("quickShare", "Quick Share"), event.message);
             break;
         case "fatal":
             problem = event.message;
+            break;
+        }
+    }
+
+    function handleWifi(event) {
+        wifiState = event.state;
+        wifiDevice = event.device;
+        switch (event.state) {
+        case "away":
+            ToastService.showInfo(I18n.trFor("quickShare", "Your Wi-Fi is paused while files go to %1").arg(event.device));
+            break;
+        case "back":
+            ToastService.showInfo(I18n.trFor("quickShare", "Back on your usual Wi-Fi"));
+            break;
+        case "stuck":
+            ToastService.showError(I18n.trFor("quickShare", "Couldn't get back on your Wi-Fi. Pick it again in the network settings."));
             break;
         }
     }
@@ -431,6 +457,7 @@ PluginComponent {
 
     function handleHelperExit(exitCode) {
         ready = false;
+        wifiState = "";
         deviceModel.clear();
         closeAllRequestNotifications();
         for (let i = 0; i < transferModel.count; i++) {
@@ -605,6 +632,7 @@ PluginComponent {
                 "port": root.port,
                 "visible": root.effectiveVisible,
                 "receiveSecondsLeft": root.receiveSecondsLeft,
+                "wifi": root.wifiState,
                 "waiting": root.waitingCount,
                 "active": root.activeCount
             });

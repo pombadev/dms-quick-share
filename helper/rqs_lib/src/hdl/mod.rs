@@ -15,6 +15,11 @@ pub use ble::*;
 mod blea;
 #[cfg(all(feature = "experimental", target_os = "linux"))]
 pub use blea::*;
+#[cfg(all(feature = "experimental", target_os = "linux"))]
+pub mod bluetooth;
+pub mod borrowed_network;
+mod link;
+pub use link::*;
 mod inbound;
 pub use inbound::*;
 pub mod info;

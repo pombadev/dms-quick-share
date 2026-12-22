@@ -3,6 +3,7 @@
 //! Reads one JSON command per line on stdin and writes one JSON event per line on stdout.
 //! Exits when stdin closes, so it never outlives the shell that started it.
 
+mod devices;
 mod protocol;
 mod service;
 
@@ -11,6 +12,8 @@ use std::path::PathBuf;
 use anyhow::{Context, bail};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::mpsc;
+
+use rqs_lib::hdl::borrowed_network;
 
 use protocol::{Command, Event};
 use service::{Config, Service};
@@ -45,7 +48,11 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> anyhow::Result<Config> 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("off")).init();
-    let config = parse_args(std::env::args().skip(1))?;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|it| it == borrowed_network::GUARD_ARGUMENT) {
+        std::process::exit(borrowed_network::run_guard(&args[1..]).await?);
+    }
+    let config = parse_args(args.into_iter())?;
 
     let (events, mut event_queue) = mpsc::unbounded_channel::<Event>();
     let printer = tokio::spawn(async move {

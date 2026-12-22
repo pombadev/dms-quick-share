@@ -59,7 +59,7 @@ PopoutComponent {
                 width: parent.width
                 height: problemColumn.implicitHeight + Theme.spacingM * 2
                 visible: root.daemon.problem !== ""
-                radius: Theme.cornerRadius
+                radius: Theme.cornerRadiusXL
                 color: Theme.errorContainer
 
                 Column {
@@ -97,9 +97,44 @@ PopoutComponent {
                 }
             }
 
+            StyledRect {
+                width: parent.width
+                height: wifiRow.implicitHeight + Theme.spacingM * 2
+                visible: root.daemon.wifiBorrowed
+                radius: Theme.cornerRadiusXL
+                color: Theme.cardSurface
+
+                Row {
+                    id: wifiRow
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.margins: Theme.spacingM
+                    spacing: Theme.spacingM
+
+                    DIcon {
+                        id: wifiIcon
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: root.daemon.wifiState === "returning" ? "wifi_find" : "wifi_off"
+                        size: Theme.iconSize
+                        color: Theme.primary
+                    }
+
+                    StyledText {
+                        width: parent.width - wifiIcon.width - parent.spacing
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.daemon.wifiState === "returning" ? I18n.trFor("quickShare", "Going back to your usual Wi-Fi…") : I18n.trFor("quickShare", "Your Wi-Fi is paused while this computer is connected straight to %1. It comes back by itself.").arg(root.daemon.wifiDevice)
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceText
+                    }
+                }
+            }
+
             DFlickable {
                 width: parent.width
-                height: Math.min(contentHeight, 360)
+                height: Math.min(contentHeight, 460)
                 contentHeight: transferColumn.implicitHeight
                 visible: root.daemon.transfers.count > 0
                 clip: true
@@ -130,6 +165,12 @@ PopoutComponent {
             SendPanel {
                 width: parent.width
                 visible: root.daemon.ready && !root.daemon.receiving
+                daemon: root.daemon
+            }
+
+            ModeBar {
+                width: parent.width
+                visible: root.daemon.ready
                 daemon: root.daemon
             }
         }

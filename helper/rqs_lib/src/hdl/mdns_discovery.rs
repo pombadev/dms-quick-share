@@ -7,7 +7,7 @@ use tokio::sync::broadcast;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
-use crate::utils::{is_not_self_ip, parse_mdns_endpoint_info};
+use crate::utils::{endpoint_id_from_mdns_name, is_not_self_ip, parse_mdns_endpoint_info};
 use crate::DeviceType;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -16,6 +16,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 pub struct EndpointInfo {
     pub fullname: String,
     pub id: String,
+    pub endpoint_id: Option<String>,
     pub name: Option<String>,
     pub ip: Option<String>,
     pub port: Option<String>,
@@ -90,6 +91,7 @@ impl MDnsDiscovery {
                                         let ei = EndpointInfo {
                                             fullname: fullname.clone(),
                                             id: ip_port,
+                                            endpoint_id: endpoint_id_from_mdns_name(&fullname),
                                             name: Some(dn),
                                             ip: Some(ip.to_string()),
                                             port: Some(port.to_string()),

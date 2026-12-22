@@ -10,6 +10,7 @@ StyledRect {
     required property string transferId
     required property string direction
     required property string phase
+    required property string route
     required property string device
     required property string deviceKind
     required property string pin
@@ -27,14 +28,33 @@ StyledRect {
     readonly property bool received: incoming && phase === "finished"
     readonly property bool isLink: content === "url" && Format.isWebLink(text)
 
+    readonly property bool isPreparing: phase === "connecting" || route === "asking_for_network" || route === "joining_network"
+    readonly property string progressText: I18n.trFor("quickShare", "%1 of %2").arg(Format.bytes(done)).arg(Format.bytes(total))
+    readonly property string routeText: {
+        switch (route) {
+        case "own_network":
+            return " · " + I18n.trFor("quickShare", "direct Wi-Fi");
+        case "bluetooth":
+            return " · " + I18n.trFor("quickShare", "Bluetooth");
+        case "bluetooth_only":
+            return " · " + I18n.trFor("quickShare", "Bluetooth, this is slow");
+        default:
+            return "";
+        }
+    }
+
     readonly property string status: {
         switch (phase) {
         case "connecting":
-            return I18n.trFor("quickShare", "Connecting…");
+            return route === "bluetooth" ? I18n.trFor("quickShare", "Connecting over Bluetooth…") : I18n.trFor("quickShare", "Connecting…");
         case "waiting":
             return incoming ? I18n.trFor("quickShare", "Wants to share with you") : I18n.trFor("quickShare", "Waiting for them to accept");
         case "active":
-            return I18n.trFor("quickShare", "%1 of %2").arg(Format.bytes(done)).arg(Format.bytes(total));
+            if (route === "asking_for_network")
+                return I18n.trFor("quickShare", "Asking for a direct Wi-Fi connection…");
+            if (route === "joining_network")
+                return I18n.trFor("quickShare", "Switching to its Wi-Fi…");
+            return progressText + routeText;
         case "finished":
             return incoming ? I18n.trFor("quickShare", "Received") : I18n.trFor("quickShare", "Sent");
         case "rejected":
@@ -46,8 +66,27 @@ StyledRect {
         }
     }
 
-    implicitHeight: column.implicitHeight + Theme.spacingM * 2
-    radius: Theme.cornerRadius
+    readonly property string bubbleMood: {
+        if (phase === "finished")
+            return "done";
+        if (isFinal)
+            return "failed";
+        return phase === "active" || phase === "connecting" ? "working" : "idle";
+    }
+    readonly property string summary: {
+        switch (content) {
+        case "files":
+            const names = files.length === 1 ? Format.baseName(files[0]) : I18n.trFor("quickShare", "%1 files").arg(files.length);
+            return names + (total > 0 && phase !== "active" ? " · " + Format.bytes(total) : "");
+        case "wifi":
+            return I18n.trFor("quickShare", "Wi-Fi network %1").arg(ssid);
+        default:
+            return text;
+        }
+    }
+
+    implicitHeight: column.implicitHeight + Theme.spacingL * 2
+    radius: Theme.cornerRadiusXL
     color: Theme.cardSurface
 
     Column {
@@ -55,19 +94,21 @@ StyledRect {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: Theme.spacingM
-        spacing: Theme.spacingS
+        anchors.margins: Theme.spacingL
+        spacing: Theme.spacingM
 
         Item {
             width: parent.width
-            height: Math.max(labels.implicitHeight, corner.height)
+            height: Math.max(icon.height, labels.implicitHeight, corner.height)
 
-            DIcon {
+            DeviceBubble {
                 id: icon
                 anchors.verticalCenter: parent.verticalCenter
-                name: root.phase === "failed" ? "error" : root.isFinal ? (root.phase === "finished" ? "check_circle" : "cancel") : Format.deviceIcon(root.deviceKind)
-                size: Theme.iconSize
-                color: root.phase === "failed" ? Theme.error : root.needsAnswer || root.phase === "finished" ? Theme.primary : Theme.surfaceVariantText
+                size: 52
+                kind: root.deviceKind
+                mood: root.bubbleMood
+                progress: root.isPreparing || root.total <= 0 ? -1 : root.done / root.total
+                highlighted: root.needsAnswer
             }
 
             Column {
@@ -127,30 +168,47 @@ StyledRect {
 
         StyledText {
             width: parent.width
-            visible: text !== ""
-            text: {
-                switch (root.content) {
-                case "files":
-                    return root.files.map(Format.baseName).join(", ") + (root.phase === "waiting" && root.total > 0 ? " (" + Format.bytes(root.total) + ")" : "");
-                case "wifi":
-                    return I18n.trFor("quickShare", "Wi-Fi network %1").arg(root.ssid);
-                default:
-                    return root.text;
-                }
-            }
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            maximumLineCount: 3
-            elide: Text.ElideRight
-            font.pixelSize: Theme.fontSizeSmall
+            visible: root.needsAnswer
+            text: I18n.trFor("quickShare", "Accept request?")
+            font.pixelSize: Theme.fontSizeXLarge
+            font.weight: Font.Medium
             color: Theme.surfaceText
         }
 
-        DLinearProgress {
+        StyledRect {
             width: parent.width
-            visible: root.phase === "active" || root.phase === "connecting"
-            indeterminate: root.phase === "connecting" || root.total <= 0
-            value: root.total > 0 ? root.done / root.total : 0
+            height: Math.max(preview.visible ? preview.height : 0, summaryText.implicitHeight) + Theme.spacingS * 2
+            visible: root.summary !== ""
+            radius: Theme.cornerRadiusL
+            color: Theme.surfaceContainerHigh
+
+            FilePreviews {
+                id: preview
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.spacingS
+                anchors.verticalCenter: parent.verticalCenter
+                width: tileSize
+                visible: root.content === "files" && root.files.length > 0
+                tileSize: 52
+                files: root.files.slice(0, 1)
+                showPictures: !root.incoming || root.phase === "finished"
+            }
+
+            StyledText {
+                id: summaryText
+                anchors.left: preview.visible ? preview.right : parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: Theme.spacingM
+                anchors.rightMargin: Theme.spacingM
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.summary
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontSizeMedium
+                color: Theme.surfaceText
+            }
         }
 
         Row {
@@ -160,14 +218,14 @@ StyledRect {
 
             DButton {
                 visible: root.phase === "waiting" && !root.incoming
-                variant: "text"
+                variant: "outlined"
                 text: I18n.trFor("quickShare", "Cancel")
                 onClicked: root.daemon.cancel(root.transferId)
             }
 
             DButton {
                 visible: root.needsAnswer
-                variant: "text"
+                variant: "outlined"
                 text: I18n.trFor("quickShare", "Decline")
                 onClicked: root.daemon.reject(root.transferId)
             }
@@ -180,7 +238,6 @@ StyledRect {
 
             DButton {
                 visible: root.received && root.content === "files"
-                variant: "tonal"
                 text: I18n.trFor("quickShare", "Show in folder")
                 onClicked: root.daemon.openFolder(root.files[0])
             }

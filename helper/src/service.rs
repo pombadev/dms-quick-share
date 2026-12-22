@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
-use rqs_lib::channel::{ChannelMessage, Message, MessageClient, TransferAction, TransferKind};
+use rqs_lib::channel::{self, ChannelMessage, Message, MessageClient, TransferAction, TransferKind};
 use rqs_lib::hdl::info::{TransferMetadata, TransferPayload, TransferPayloadKind};
 use rqs_lib::{
     DeviceType, EndpointInfo, OutboundPayload, RQS, SendInfo, TextPayloadType, TransferState,
@@ -13,7 +13,10 @@ use rqs_lib::{
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::mpsc;
 
-use crate::protocol::{Command, Content, Direction, Event, Phase, Transfer};
+use crate::devices::Devices;
+use crate::protocol::{
+    Command, Content, Direction, Event, Phase, Route, Transfer, WifiState,
+};
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(150);
 
@@ -35,7 +38,6 @@ type Transfers = Arc<Mutex<HashMap<String, Tracked>>>;
 pub struct Service {
     rqs: RQS,
     outgoing: mpsc::Sender<SendInfo>,
-    devices: broadcast::Sender<EndpointInfo>,
     transfers: Transfers,
     events: mpsc::UnboundedSender<Event>,
     discovering: bool,
@@ -58,9 +60,7 @@ impl Service {
             .await
             .with_context(|| format!("Couldn't listen on port {}", config.port))?;
 
-        let (devices, found) = broadcast::channel(64);
         let transfers = Transfers::default();
-        tokio::spawn(forward_devices(found, events.clone()));
         tokio::spawn(forward_transfers(messages, transfers.clone(), events.clone()));
 
         let _ = events.send(Event::Ready {
@@ -71,7 +71,6 @@ impl Service {
         Ok(Self {
             rqs,
             outgoing,
-            devices,
             transfers,
             events,
             discovering: false,
@@ -111,7 +110,9 @@ impl Service {
             return Ok(());
         }
         if value {
-            self.rqs.discovery(self.devices.clone())?;
+            let (devices, found) = broadcast::channel(64);
+            tokio::spawn(forward_devices(found, self.events.clone()));
+            self.rqs.discovery(devices)?;
         } else {
             self.rqs.stop_discovery();
         }
@@ -135,6 +136,7 @@ impl Service {
             id: id.clone(),
             direction: Direction::Out,
             phase: Phase::Connecting,
+            route: Route::Network,
             device: name.clone(),
             device_kind: "unknown",
             pin: String::new(),
@@ -195,7 +197,7 @@ fn readable_files(files: Vec<String>) -> anyhow::Result<Vec<String>> {
     Ok(files)
 }
 
-fn device_kind(kind: &DeviceType) -> &'static str {
+pub fn device_kind(kind: &DeviceType) -> &'static str {
     match kind {
         DeviceType::Unknown => "unknown",
         DeviceType::Phone => "phone",
@@ -208,22 +210,20 @@ async fn forward_devices(
     mut found: broadcast::Receiver<EndpointInfo>,
     events: mpsc::UnboundedSender<Event>,
 ) {
+    let mut devices = Devices::default();
+    let mut tick = tokio::time::interval(Duration::from_millis(500));
     loop {
-        let info = match found.recv().await {
-            Ok(info) => info,
-            Err(RecvError::Lagged(_)) => continue,
-            Err(RecvError::Closed) => return,
+        let changes = tokio::select! {
+            _ = tick.tick() => devices.show_bluetooth_only(Instant::now()),
+            info = found.recv() => match info {
+                Ok(info) => devices.apply(info, Instant::now()),
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return,
+            },
         };
-        let event = if info.present == Some(true) {
-            Event::Device {
-                name: info.name.unwrap_or_else(|| info.id.clone()),
-                kind: device_kind(&info.rtype.unwrap_or(DeviceType::Unknown)),
-                id: info.id,
-            }
-        } else {
-            Event::DeviceGone { id: info.id }
-        };
-        let _ = events.send(event);
+        for event in changes {
+            let _ = events.send(event);
+        }
     }
 }
 
@@ -232,6 +232,7 @@ async fn forward_transfers(
     transfers: Transfers,
     events: mpsc::UnboundedSender<Event>,
 ) {
+    let mut network_owner = String::new();
     loop {
         match messages.recv().await {
             Ok(ChannelMessage { id, msg: Message::Client(message) }) => {
@@ -239,6 +240,21 @@ async fn forward_transfers(
                 if let Some(transfer) = changed {
                     let _ = events.send(Event::Transfer(transfer));
                 }
+            }
+            Ok(ChannelMessage { id, msg: Message::Route(route) }) => {
+                if let Some(tracked) = transfers.lock().unwrap().get_mut(&id) {
+                    tracked.transfer.route = route_of(route);
+                    let _ = events.send(Event::Transfer(tracked.transfer.clone()));
+                }
+            }
+            Ok(ChannelMessage { id, msg: Message::Wifi(wifi) }) => {
+                if let Some(tracked) = transfers.lock().unwrap().get(&id) {
+                    network_owner = tracked.transfer.device.clone();
+                }
+                let _ = events.send(Event::Wifi {
+                    state: wifi_state(wifi),
+                    device: network_owner.clone(),
+                });
             }
             Ok(_) => {}
             Err(RecvError::Lagged(missed)) => log::warn!("missed {missed} transfer updates"),
@@ -267,6 +283,7 @@ fn apply_message(
                 TransferKind::Outbound => Direction::Out,
             },
             phase: Phase::Connecting,
+            route: Route::Network,
             device: String::new(),
             device_kind: "unknown",
             pin: String::new(),
@@ -294,6 +311,25 @@ fn apply_message(
     }
     tracked.last_sent = Instant::now();
     Some(tracked.transfer.clone())
+}
+
+fn route_of(route: channel::Route) -> Route {
+    match route {
+        channel::Route::Bluetooth => Route::Bluetooth,
+        channel::Route::AskingForNetwork => Route::AskingForNetwork,
+        channel::Route::JoiningNetwork => Route::JoiningNetwork,
+        channel::Route::OwnNetwork => Route::OwnNetwork,
+        channel::Route::BluetoothOnly => Route::BluetoothOnly,
+    }
+}
+
+fn wifi_state(wifi: channel::Wifi) -> WifiState {
+    match wifi {
+        channel::Wifi::Away => WifiState::Away,
+        channel::Wifi::Returning => WifiState::Returning,
+        channel::Wifi::Back => WifiState::Back,
+        channel::Wifi::Stuck => WifiState::Stuck,
+    }
 }
 
 fn phase_of(state: &TransferState, kind: &TransferKind) -> Option<Phase> {

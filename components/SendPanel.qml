@@ -8,159 +8,329 @@ Column {
 
     required property var daemon
 
-    readonly property string stagedLabel: {
-        if (!daemon)
-            return "";
-        const files = daemon.stagedFiles;
-        if (files.length === 1)
-            return Format.baseName(files[0]);
-        if (files.length > 1)
-            return I18n.trFor("quickShare", "%1 files").arg(files.length);
-        return daemon.stagedText.trim().split("\n")[0];
-    }
+    readonly property bool hasFiles: daemon.stagedFiles.length > 0
+    readonly property bool compact: daemon.transfers.count > 0
 
-    spacing: Theme.spacingS
-
-    Row {
-        id: pickRow
-        width: parent.width
-        spacing: Theme.spacingS
-        visible: !root.daemon.hasStaged
-
-        readonly property real buttonWidth: (width - spacing) / 2
-
-        DButton {
-            width: pickRow.buttonWidth
-            maximumWidth: pickRow.buttonWidth
-            iconName: "attach_file"
-            text: I18n.trFor("quickShare", "Send files")
-            onClicked: root.daemon.chooseFiles()
-        }
-
-        DButton {
-            width: pickRow.buttonWidth
-            maximumWidth: pickRow.buttonWidth
-            variant: "tonal"
-            iconName: "content_paste"
-            text: I18n.trFor("quickShare", "Send clipboard")
-            onClicked: root.daemon.stageClipboard()
+    function kindLabel(kind) {
+        switch (kind) {
+        case "phone":
+            return I18n.trFor("quickShare", "Phone");
+        case "tablet":
+            return I18n.trFor("quickShare", "Tablet");
+        case "laptop":
+            return I18n.trFor("quickShare", "Computer");
+        default:
+            return I18n.trFor("quickShare", "Device");
         }
     }
 
-    DButton {
+    spacing: Theme.spacingM
+
+    StyledRect {
         width: parent.width
+        height: emptyColumn.implicitHeight + (root.compact ? Theme.spacingL : Theme.spacingXL) * 2
         visible: !root.daemon.hasStaged
-        variant: "tonal"
-        iconName: "download"
-        text: I18n.trFor("quickShare", "Receive")
-        onClicked: root.daemon.startReceiving()
+        radius: Theme.cornerRadiusXL
+        color: Theme.cardSurface
+
+        Column {
+            id: emptyColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingM
+
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: !root.compact
+                width: 72
+                height: 72
+                radius: 24
+                color: Theme.primaryContainer
+
+                DIcon {
+                    anchors.centerIn: parent
+                    name: "upload_file"
+                    size: 36
+                    color: Theme.onPrimaryContainer
+                }
+            }
+
+            StyledText {
+                width: parent.width
+                visible: !root.compact
+                horizontalAlignment: Text.AlignHCenter
+                text: I18n.trFor("quickShare", "What do you want to send?")
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeLarge
+                font.weight: Font.Medium
+                color: Theme.surfaceText
+            }
+
+            Row {
+                id: pickRow
+                width: parent.width
+                spacing: Theme.spacingS
+
+                readonly property real buttonWidth: (width - spacing) / 2
+
+                DButton {
+                    width: pickRow.buttonWidth
+                    maximumWidth: pickRow.buttonWidth
+                    variant: "outlined"
+                    iconName: "content_paste"
+                    text: I18n.trFor("quickShare", "Clipboard")
+                    onClicked: root.daemon.stageClipboard()
+                }
+
+                DButton {
+                    width: pickRow.buttonWidth
+                    maximumWidth: pickRow.buttonWidth
+                    iconName: "add"
+                    text: I18n.trFor("quickShare", "Files")
+                    onClicked: root.daemon.chooseFiles()
+                }
+            }
+
+            StyledText {
+                width: parent.width
+                visible: !root.compact
+                horizontalAlignment: Text.AlignHCenter
+                text: I18n.trFor("quickShare", "You can also drop files on the bar icon.")
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+            }
+        }
     }
 
     StyledRect {
         width: parent.width
-        height: 44
+        height: stagedColumn.implicitHeight + Theme.spacingL * 2
         visible: root.daemon.hasStaged
-        radius: Theme.cornerRadius
+        radius: Theme.cornerRadiusXL
         color: Theme.cardSurface
 
-        DIcon {
-            id: stagedIcon
+        Column {
+            id: stagedColumn
             anchors.left: parent.left
-            anchors.leftMargin: Theme.spacingM
-            anchors.verticalCenter: parent.verticalCenter
-            name: root.daemon.stagedFiles.length > 0 ? "draft" : "notes"
-            size: Theme.iconSizeMedium
-            color: Theme.primary
-        }
-
-        StyledText {
-            anchors.left: stagedIcon.right
-            anchors.leftMargin: Theme.spacingM
-            anchors.right: clearButton.left
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.stagedLabel
-            textFormat: Text.PlainText
-            elide: Text.ElideMiddle
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.surfaceText
-        }
-
-        DActionButton {
-            id: clearButton
             anchors.right: parent.right
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "close"
-            tooltipText: I18n.trFor("quickShare", "Don't send this")
-            onClicked: root.daemon.clearStaged()
-        }
-    }
+            anchors.top: parent.top
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingM
 
-    Row {
-        visible: root.daemon.hasStaged
-        leftPadding: Theme.spacingS
-        spacing: Theme.spacingS
+            Row {
+                width: parent.width
+                spacing: Theme.spacingM
 
-        DSpinner {
-            anchors.verticalCenter: parent.verticalCenter
-            size: Theme.iconSizeSmall
-        }
+                Rectangle {
+                    id: checkCircle
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 36
+                    height: 36
+                    radius: 18
+                    color: Theme.surfaceContainerHighest
 
-        StyledText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.daemon.devices.count > 0 ? I18n.trFor("quickShare", "Send to") : I18n.trFor("quickShare", "Looking for nearby devices…")
-            font.pixelSize: Theme.fontSizeMedium
-            color: Theme.surfaceVariantText
-        }
-    }
+                    DIcon {
+                        anchors.centerIn: parent
+                        name: "check"
+                        size: Theme.iconSizeMedium
+                        color: Theme.surfaceText
+                    }
+                }
 
-    Repeater {
-        model: root.daemon.hasStaged ? root.daemon.devices : null
+                Column {
+                    width: parent.width - checkCircle.width - parent.spacing
+                    anchors.verticalCenter: parent.verticalCenter
 
-        DListItem {
-            id: deviceRow
-            required property string deviceId
-            required property string name
-            required property string kind
+                    StyledText {
+                        width: parent.width
+                        text: root.hasFiles ? I18n.trFor("quickShare", "Selected files") : I18n.trFor("quickShare", "Text to send")
+                        elide: Text.ElideRight
+                        font.pixelSize: Theme.fontSizeMedium
+                        font.weight: Font.Medium
+                        color: Theme.surfaceText
+                    }
 
-            width: root.width
-            height: 48
-            onClicked: root.daemon.sendStagedTo(deviceId, name)
+                    StyledText {
+                        width: parent.width
+                        visible: root.hasFiles
+                        text: root.daemon.stagedFiles.length === 1 ? Format.baseName(root.daemon.stagedFiles[0]) : I18n.trFor("quickShare", "%1 files").arg(root.daemon.stagedFiles.length)
+                        textFormat: Text.PlainText
+                        elide: Text.ElideMiddle
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                    }
+                }
+            }
 
-            DIcon {
-                id: deviceIcon
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.spacingM
-                anchors.verticalCenter: parent.verticalCenter
-                name: Format.deviceIcon(deviceRow.kind)
-                size: Theme.iconSize
-                color: Theme.primary
+            FilePreviews {
+                width: parent.width
+                visible: root.hasFiles
+                files: root.daemon.stagedFiles
             }
 
             StyledText {
-                anchors.left: deviceIcon.right
-                anchors.leftMargin: Theme.spacingM
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.spacingM
-                anchors.verticalCenter: parent.verticalCenter
-                text: deviceRow.name
+                width: parent.width
+                visible: !root.hasFiles
+                text: root.daemon.stagedText.trim()
                 textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
                 elide: Text.ElideRight
                 font.pixelSize: Theme.fontSizeMedium
                 color: Theme.surfaceText
+            }
+
+            Row {
+                anchors.right: parent.right
+                spacing: Theme.spacingS
+
+                DButton {
+                    variant: "outlined"
+                    iconName: "delete"
+                    text: I18n.trFor("quickShare", "Clear")
+                    onClicked: root.daemon.clearStaged()
+                }
+
+                DButton {
+                    visible: root.hasFiles
+                    iconName: "add"
+                    text: I18n.trFor("quickShare", "Add")
+                    onClicked: root.daemon.chooseFiles()
+                }
             }
         }
     }
 
     StyledText {
-        width: parent.width
+        visible: root.daemon.hasStaged
         leftPadding: Theme.spacingS
-        rightPadding: Theme.spacingS
-        text: root.daemon.hasStaged ? I18n.trFor("quickShare", "Phone missing? Put it on the same Wi-Fi, and set Quick Share on it to be visible to everyone.") : I18n.trFor("quickShare", "You can also drop files on the bar icon.")
-        visible: !root.daemon.hasStaged || root.daemon.devices.count === 0
-        wrapMode: Text.WordWrap
+        text: I18n.trFor("quickShare", "Send to nearby devices")
         font.pixelSize: Theme.fontSizeSmall
+        font.weight: Font.Medium
         color: Theme.surfaceVariantText
+    }
+
+    StyledRect {
+        width: parent.width
+        height: (deviceGrid.visible ? deviceGrid.implicitHeight : searching.implicitHeight) + Theme.spacingL * 2
+        visible: root.daemon.hasStaged
+        radius: Theme.cornerRadiusXL
+        color: Theme.cardSurface
+
+        Column {
+            id: searching
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: Theme.spacingL
+            visible: root.daemon.devices.count === 0
+            spacing: Theme.spacingM
+
+            DLoadingIndicator {
+                anchors.horizontalCenter: parent.horizontalCenter
+                size: 48
+            }
+
+            StyledText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: I18n.trFor("quickShare", "Looking for nearby devices…")
+                font.pixelSize: Theme.fontSizeMedium
+                color: Theme.surfaceText
+            }
+
+            StyledText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: I18n.trFor("quickShare", "Phone missing? Unlock it and set Quick Share on it to be visible to everyone. Turn on Bluetooth if it's on another network.")
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+            }
+        }
+
+        Flow {
+            id: deviceGrid
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Theme.spacingL
+            visible: root.daemon.devices.count > 0
+            spacing: Theme.spacingS
+
+            readonly property real cellWidth: Math.floor((width - spacing * 2) / 3)
+
+            Repeater {
+                model: root.daemon.hasStaged ? root.daemon.devices : null
+
+                StyledButton {
+                    id: device
+                    required property string deviceId
+                    required property string name
+                    required property string kind
+                    required property string via
+
+                    width: deviceGrid.cellWidth
+                    height: deviceColumn.implicitHeight + Theme.spacingS * 2
+                    radius: Theme.cornerRadiusL
+                    color: visualFocus ? Theme.surfaceTextHover : "transparent"
+                    Accessible.name: name
+                    Accessible.description: note.text
+                    onClicked: root.daemon.sendStagedTo(deviceId, name)
+
+                    Column {
+                        id: deviceColumn
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        DeviceBubble {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            kind: device.kind
+                            highlighted: device.hovered || device.visualFocus
+                            scale: device.pressed ? 0.94 : 1
+
+                            Behavior on scale {
+                                enabled: !Theme.reduceMotion
+                                NumberAnimation {
+                                    duration: 120
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
+
+                        StyledText {
+                            width: parent.width
+                            topPadding: Theme.spacingS
+                            horizontalAlignment: Text.AlignHCenter
+                            text: device.name
+                            textFormat: Text.PlainText
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                            font.pixelSize: Theme.fontSizeMedium
+                            font.weight: Font.Medium
+                            color: Theme.surfaceText
+                        }
+
+                        StyledText {
+                            id: note
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: {
+                                if (device.via !== "bluetooth")
+                                    return root.kindLabel(device.kind);
+                                return root.hasFiles ? I18n.trFor("quickShare", "Pauses Wi-Fi") : I18n.trFor("quickShare", "Bluetooth");
+                            }
+                            elide: Text.ElideRight
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceVariantText
+                        }
+                    }
+                }
+            }
+        }
     }
 }

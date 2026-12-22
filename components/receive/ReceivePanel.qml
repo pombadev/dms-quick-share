@@ -2,7 +2,7 @@ import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
 
-Column {
+StyledRect {
     id: root
 
     required property var daemon
@@ -13,94 +13,105 @@ Column {
         return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     }
 
-    spacing: Theme.spacingS
+    height: column.implicitHeight + Theme.spacingXL * 2
+    radius: Theme.cornerRadiusXL
+    color: Theme.cardSurface
 
-    Item {
-        id: beacon
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: 140
-        height: 140
+    Column {
+        id: column
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.margins: Theme.spacingL
+        spacing: Theme.spacingS
 
-        Repeater {
-            model: Theme.reduceMotion ? 0 : 2
+        Item {
+            id: beacon
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 140
+            height: 140
+
+            Repeater {
+                model: Theme.reduceMotion ? 0 : 2
+
+                Rectangle {
+                    id: ring
+                    required property int index
+
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: Theme.withAlpha(Theme.primary, 0.25)
+                    opacity: 0
+
+                    SequentialAnimation {
+                        running: root.live && root.visible
+                        loops: Animation.Infinite
+
+                        PauseAnimation {
+                            duration: ring.index * 1000
+                        }
+                        ParallelAnimation {
+                            ScaleAnimator {
+                                target: ring
+                                from: 0.45
+                                to: 1
+                                duration: 2000
+                                easing.type: Easing.OutCubic
+                            }
+                            OpacityAnimator {
+                                target: ring
+                                from: 1
+                                to: 0
+                                duration: 2000
+                            }
+                        }
+                        PauseAnimation {
+                            duration: (1 - ring.index) * 1000
+                        }
+                    }
+                }
+            }
 
             Rectangle {
-                id: ring
-                required property int index
+                anchors.centerIn: parent
+                width: 64
+                height: 64
+                radius: 22
+                color: Theme.primary
 
-                anchors.fill: parent
-                radius: width / 2
-                color: Theme.withAlpha(Theme.primary, 0.25)
-                opacity: 0
-
-                SequentialAnimation {
-                    running: root.live && root.visible
-                    loops: Animation.Infinite
-
-                    PauseAnimation {
-                        duration: ring.index * 1000
-                    }
-                    ParallelAnimation {
-                        ScaleAnimator {
-                            target: ring
-                            from: 0.45
-                            to: 1
-                            duration: 2000
-                            easing.type: Easing.OutCubic
-                        }
-                        OpacityAnimator {
-                            target: ring
-                            from: 1
-                            to: 0
-                            duration: 2000
-                        }
-                    }
-                    PauseAnimation {
-                        duration: (1 - ring.index) * 1000
-                    }
+                DIcon {
+                    anchors.centerIn: parent
+                    name: "computer"
+                    size: Theme.iconSizeLarge
+                    color: Theme.onPrimary
                 }
             }
         }
 
-        Rectangle {
-            anchors.centerIn: parent
-            width: 64
-            height: 64
-            radius: 32
-            color: Theme.primary
-
-            DIcon {
-                anchors.centerIn: parent
-                name: "computer"
-                size: Theme.iconSizeLarge
-                color: Theme.onPrimary
-            }
+        StyledText {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: I18n.trFor("quickShare", "Ready to receive")
+            font.pixelSize: Theme.fontSizeLarge
+            font.weight: Font.Medium
+            color: Theme.surfaceText
         }
-    }
 
-    StyledText {
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
-        text: I18n.trFor("quickShare", "Ready to receive")
-        font.pixelSize: Theme.fontSizeLarge
-        font.weight: Font.Medium
-        color: Theme.surfaceText
-    }
+        StyledText {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: I18n.trFor("quickShare", "On the other device, share something with Quick Share and pick “%1”.").arg(root.daemon.deviceName)
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceVariantText
+        }
 
-    StyledText {
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
-        text: I18n.trFor("quickShare", "On the other device, share something with Quick Share and pick “%1”.").arg(root.daemon.deviceName)
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.surfaceVariantText
-    }
-
-    DButton {
-        anchors.horizontalCenter: parent.horizontalCenter
-        variant: "tonal"
-        text: I18n.trFor("quickShare", "Stop") + " · " + root.timeLeft
-        onClicked: root.daemon.stopReceiving()
+        DButton {
+            anchors.horizontalCenter: parent.horizontalCenter
+            variant: "outlined"
+            text: I18n.trFor("quickShare", "Stop") + " · " + root.timeLeft
+            onClicked: root.daemon.stopReceiving()
+        }
     }
 }

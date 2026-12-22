@@ -8,6 +8,8 @@ use tokio::sync::broadcast::Sender;
 use tokio_util::sync::CancellationToken;
 use uuid::{uuid, Uuid};
 
+use super::bluetooth::QuietAir;
+
 const SERVICE_UUID_SHARING: Uuid = uuid!("0000fe2c-0000-1000-8000-00805f9b34fb");
 
 const INNER_NAME: &str = "BleListener";
@@ -47,8 +49,26 @@ impl BleListener {
 
         let mut last_alert: SystemTime = SystemTime::UNIX_EPOCH;
 
+        let mut open_links = QuietAir::watch();
+        let mut is_scanning = true;
+
         loop {
             tokio::select! {
+                Ok(()) = open_links.changed() => {
+                    let should_scan = *open_links.borrow_and_update() == 0;
+                    if should_scan == is_scanning {
+                        continue;
+                    }
+                    let result = if should_scan {
+                        self.adapter.start_scan(ScanFilter::default()).await
+                    } else {
+                        self.adapter.stop_scan().await
+                    };
+                    match result {
+                        Ok(()) => is_scanning = should_scan,
+                        Err(e) => warn!("{INNER_NAME}: couldn't pause or resume scanning: {e}"),
+                    }
+                }
                 _ = ctk.cancelled() => {
                     info!("{INNER_NAME}: tracker cancelled, breaking");
                     break;

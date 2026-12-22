@@ -233,3 +233,82 @@ fn exits_when_the_shell_goes_away() {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
+
+/// Stands in for NetworkManager: remembers the active profile in a file and logs every change.
+const FAKE_NMCLI: &str = r#"#!/bin/sh
+cd "$(dirname "$0")"
+case "$*" in
+  *GENERAL.CON-UUID*) cat active ;;
+  *"connection up"*) echo "up $*" >> log; [ -e broken ] && exit 4; echo home > active ;;
+  *"connection delete"*) echo "delete $*" >> log ;;
+esac
+"#;
+
+struct Guard {
+    child: Child,
+    dir: TempDir,
+}
+
+impl Guard {
+    fn start(active: &str, home: &str) -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new().unwrap();
+        let nmcli = dir.path().join("nmcli");
+        fs::write(&nmcli, FAKE_NMCLI).unwrap();
+        fs::set_permissions(&nmcli, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(dir.path().join("active"), active).unwrap();
+        fs::write(dir.path().join("log"), "").unwrap();
+        let child = Command::new(env!("CARGO_BIN_EXE_quickshare-helper"))
+            .args(["--wifi-guard", "wlan0", "borrowed", home])
+            .env("PATH", format!("{}:/usr/bin:/bin", dir.path().display()))
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        Self { child, dir }
+    }
+
+    fn log(&self) -> String {
+        fs::read_to_string(self.dir.path().join("log")).unwrap()
+    }
+
+    fn finish(&mut self) -> bool {
+        drop(self.child.stdin.take());
+        self.child.wait().unwrap().success()
+    }
+}
+
+#[test]
+fn the_guard_goes_back_to_the_old_wifi_even_after_being_told_to_stop() {
+    let mut guard = Guard::start("borrowed", "home");
+    std::thread::sleep(Duration::from_millis(500));
+    let pid = guard.child.id().to_string();
+    for signal in ["-TERM", "-INT", "-HUP"] {
+        Command::new("kill").args([signal, &pid]).status().unwrap();
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(guard.child.try_wait().unwrap().is_none(), "the guard gave up early");
+    assert_eq!(guard.log(), "");
+
+    assert!(guard.finish());
+    let log = guard.log();
+    let (up, delete) = (log.find("up ").unwrap(), log.find("delete ").unwrap());
+    assert!(up < delete && log.contains("uuid home ifname wlan0") && log.contains("uuid borrowed"));
+}
+
+#[test]
+fn the_guard_leaves_other_choices_alone() {
+    for (active, home) in [("home", "home"), ("picked-by-hand", "home"), ("borrowed", "none")] {
+        let mut guard = Guard::start(active, home);
+        assert!(guard.finish());
+        assert!(!guard.log().contains("up "), "{active}: {}", guard.log());
+        assert!(guard.log().contains("delete "));
+    }
+}
+
+#[test]
+fn the_guard_reports_when_it_cannot_go_back() {
+    let mut guard = Guard::start("borrowed", "home");
+    fs::write(guard.dir.path().join("broken"), "").unwrap();
+    assert!(!guard.finish());
+    assert_eq!(guard.log().lines().filter(|it| it.starts_with("up ")).count(), 2);
+}

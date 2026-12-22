@@ -18,12 +18,45 @@ pub enum Command {
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
     Ready { name: String, port: u32 },
-    Device { id: String, name: String, kind: &'static str },
+    Device { id: String, name: String, kind: &'static str, via: Via },
     DeviceGone { id: String },
     Transfer(Transfer),
+    /// A transfer is using this computer's Wi-Fi for another network
+    Wifi { state: WifiState, device: String },
     Error { message: String },
     /// The helper is about to exit
     Fatal { message: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Via {
+    Network,
+    Bluetooth,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WifiState {
+    Away,
+    Returning,
+    Back,
+    /// Couldn't return to the network it was on before
+    Stuck,
+}
+
+/// How the data gets across
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Route {
+    Network,
+    Bluetooth,
+    AskingForNetwork,
+    JoiningNetwork,
+    /// The other device's own network
+    OwnNetwork,
+    /// Files over Bluetooth, because no network could be used
+    BluetoothOnly,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -66,6 +99,7 @@ pub struct Transfer {
     pub id: String,
     pub direction: Direction,
     pub phase: Phase,
+    pub route: Route,
     pub device: String,
     pub device_kind: &'static str,
     pub pin: String,

@@ -13,8 +13,7 @@ use p256::elliptic_curve::rand_core::OsRng;
 use p256::{PublicKey, SecretKey};
 use rand::{Rng, RngCore};
 use sha2::Sha256;
-use tokio::io::AsyncReadExt;
-use tokio::net::TcpStream;
+use tokio::io::{AsyncRead, AsyncReadExt};
 
 use crate::CUSTOM_DOWNLOAD;
 
@@ -108,7 +107,10 @@ pub fn gen_mdns_endpoint_info(device_type: u8, device_name: &str) -> String {
 }
 
 pub fn parse_mdns_endpoint_info(encoded_str: &str) -> Result<(DeviceType, String), anyhow::Error> {
-    let decoded_bytes = URL_SAFE_NO_PAD.decode(encoded_str)?;
+    parse_endpoint_info(&URL_SAFE_NO_PAD.decode(encoded_str)?)
+}
+
+pub fn parse_endpoint_info(decoded_bytes: &[u8]) -> Result<(DeviceType, String), anyhow::Error> {
     if decoded_bytes.len() < 19 {
         return Err(anyhow!("Invalid data length"));
     }
@@ -125,8 +127,14 @@ pub fn parse_mdns_endpoint_info(encoded_str: &str) -> Result<(DeviceType, String
     Ok((DeviceType::from_raw_value(device_type), device_name))
 }
 
+/// The part of an mDNS service name that identifies the device, the same one it uses over Bluetooth
+pub fn endpoint_id_from_mdns_name(fullname: &str) -> Option<String> {
+    let name = URL_SAFE_NO_PAD.decode(fullname.split('.').next()?).ok()?;
+    String::from_utf8(name.get(1..5)?.to_vec()).ok()
+}
+
 pub async fn stream_read_exact(
-    socket: &mut TcpStream,
+    socket: &mut (impl AsyncRead + Unpin + ?Sized),
     buf: &mut [u8],
 ) -> Result<(), anyhow::Error> {
     match socket.read_exact(buf).await {

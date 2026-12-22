@@ -35,8 +35,8 @@ PluginSettings {
 
     ToggleSetting {
         settingKey: "useBluetooth"
-        label: I18n.trFor("quickShare", "Use Bluetooth to help devices find each other")
-        description: I18n.trFor("quickShare", "Files always go over the network. Without this, phones may take longer to appear or not appear at all.")
+        label: I18n.trFor("quickShare", "Use Bluetooth")
+        description: I18n.trFor("quickShare", "Helps devices find each other, and reaches ones that aren't on your network. Sending files to those pauses your Wi-Fi until they're sent.")
         defaultValue: true
     }
 }
