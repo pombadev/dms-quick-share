@@ -1,0 +1,137 @@
+import QtQuick
+import qs.Common
+import qs.DCommon.Widgets
+import qs.Modules.Plugins
+import "./receive"
+
+PopoutComponent {
+    id: root
+
+    required property var daemon
+
+    readonly property bool isOpen: parentPopout?.shouldBeVisible ?? false
+    property bool counted: false
+
+    function syncOpenCount() {
+        const open = isOpen && !!daemon;
+        if (open === counted)
+            return;
+        counted = open;
+        if (daemon)
+            daemon.openPopouts += open ? 1 : -1;
+    }
+
+    headerText: I18n.trFor("quickShare", "Quick Share")
+    detailsText: {
+        if (!daemon || daemon.problem)
+            return "";
+        if (!daemon.ready)
+            return I18n.trFor("quickShare", "Starting…");
+        return daemon.effectiveVisible ? I18n.trFor("quickShare", "Nearby devices see this computer as “%1”").arg(daemon.deviceName) : I18n.trFor("quickShare", "Hidden from nearby devices");
+    }
+    spacing: Theme.spacingS
+
+    onIsOpenChanged: syncOpenCount()
+    onDaemonChanged: syncOpenCount()
+    Component.onCompleted: syncOpenCount()
+    Component.onDestruction: {
+        if (counted && daemon)
+            daemon.openPopouts--;
+    }
+
+    headerActions: Component {
+        DToggle {
+            checked: root.daemon?.wantVisible ?? false
+            enabled: !!root.daemon
+            Accessible.name: I18n.trFor("quickShare", "Visible to nearby devices")
+            onToggled: checked => root.daemon.setVisible(checked)
+        }
+    }
+
+    Loader {
+        width: parent.width
+        active: !!root.daemon
+        visible: active
+        sourceComponent: Column {
+            spacing: Theme.spacingM
+
+            StyledRect {
+                width: parent.width
+                height: problemColumn.implicitHeight + Theme.spacingM * 2
+                visible: root.daemon.problem !== ""
+                radius: Theme.cornerRadius
+                color: Theme.errorContainer
+
+                Column {
+                    id: problemColumn
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: Theme.spacingM
+                    spacing: Theme.spacingS
+
+                    StyledText {
+                        width: parent.width
+                        text: root.daemon.problem
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Theme.fontSizeMedium
+                        color: Theme.surfaceText
+                    }
+
+                    StyledText {
+                        width: parent.width
+                        visible: root.daemon.problem.includes("listen on port")
+                        text: I18n.trFor("quickShare", "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.")
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceText
+                    }
+
+                    DButton {
+                        anchors.right: parent.right
+                        variant: "tonal"
+                        text: I18n.trFor("quickShare", "Try again")
+                        onClicked: root.daemon.retry()
+                    }
+                }
+            }
+
+            DFlickable {
+                width: parent.width
+                height: Math.min(contentHeight, 360)
+                contentHeight: transferColumn.implicitHeight
+                visible: root.daemon.transfers.count > 0
+                clip: true
+
+                Column {
+                    id: transferColumn
+                    width: parent.width
+                    spacing: Theme.spacingS
+
+                    Repeater {
+                        model: root.daemon.transfers
+
+                        TransferCard {
+                            width: transferColumn.width
+                            daemon: root.daemon
+                        }
+                    }
+                }
+            }
+
+            ReceivePanel {
+                width: parent.width
+                visible: root.daemon.ready && root.daemon.receiving
+                live: root.isOpen
+                daemon: root.daemon
+            }
+
+            SendPanel {
+                width: parent.width
+                visible: root.daemon.ready && !root.daemon.receiving
+                daemon: root.daemon
+            }
+        }
+    }
+}

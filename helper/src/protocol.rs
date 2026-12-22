@@ -1,0 +1,91 @@
+use std::io::Write;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "cmd", rename_all = "snake_case")]
+pub enum Command {
+    SetVisible { value: bool },
+    Discover { value: bool },
+    SendFiles { device: String, name: String, files: Vec<String> },
+    SendText { device: String, name: String, text: String },
+    Accept { id: String },
+    Reject { id: String },
+    Cancel { id: String },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "event", rename_all = "snake_case")]
+pub enum Event {
+    Ready { name: String, port: u32 },
+    Device { id: String, name: String, kind: &'static str },
+    DeviceGone { id: String },
+    Transfer(Transfer),
+    Error { message: String },
+    /// The helper is about to exit
+    Fatal { message: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    In,
+    Out,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    Connecting,
+    /// Waiting for a person to accept: here when receiving, on the other device when sending
+    Waiting,
+    Active,
+    Finished,
+    Rejected,
+    Cancelled,
+    Failed,
+}
+
+impl Phase {
+    pub fn is_final(self) -> bool {
+        matches!(self, Self::Finished | Self::Rejected | Self::Cancelled | Self::Failed)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Content {
+    Files,
+    Text,
+    Url,
+    Wifi,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Transfer {
+    pub id: String,
+    pub direction: Direction,
+    pub phase: Phase,
+    pub device: String,
+    pub device_kind: &'static str,
+    pub pin: String,
+    pub content: Content,
+    /// File names while waiting, full paths once saved; full paths when sending
+    pub files: Vec<String>,
+    /// Preview until the transfer finishes, then the full text or Wi-Fi password
+    pub text: String,
+    /// Wi-Fi network name
+    pub ssid: String,
+    pub total: u64,
+    pub done: u64,
+}
+
+impl Event {
+    pub fn print(&self) {
+        let line = serde_json::to_string(self).expect("events are plain data");
+        let mut stdout = std::io::stdout().lock();
+        if writeln!(stdout, "{line}").and_then(|_| stdout.flush()).is_err() {
+            std::process::exit(0);
+        }
+    }
+}

@@ -1,0 +1,21 @@
+{
+    "$schema": "https://github.com/duxlabs-dev/dux-shell/raw/refs/heads/master/quickshell/PLUGINS/plugin-schema.json",
+    "id": "quickShare",
+    "name": "Quick Share",
+    "description": "Send and receive files, links and text with Android phones and other Quick Share devices on the same network",
+    "version": "0.2.0",
+    "license": "GPL-3.0-only",
+    "author": "pombadev",
+    "icon": "share",
+    "type": "composite",
+    "capabilities": ["daemon", "dankbar-widget", "control-center", "ipc"],
+    "components": {
+        "daemon": "./QuickShareDaemon.qml",
+        "widget": "./QuickShareWidget.qml"
+    },
+    "settings": "./QuickShareSettings.qml",
+    "startupCheck": "./StartupCheck.qml",
+    "dependencies": ["notify-send", "xdg-open"],
+    "requires_dms": ">=2.0.0",
+    "permissions": ["settings_read", "settings_write", "process"]
+}

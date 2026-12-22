@@ -1,0 +1,342 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, bail};
+use rqs_lib::channel::{ChannelMessage, Message, MessageClient, TransferAction, TransferKind};
+use rqs_lib::hdl::info::{TransferMetadata, TransferPayload, TransferPayloadKind};
+use rqs_lib::{
+    DeviceType, EndpointInfo, OutboundPayload, RQS, SendInfo, TextPayloadType, TransferState,
+    Visibility,
+};
+use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::mpsc;
+
+use crate::protocol::{Command, Content, Direction, Event, Phase, Transfer};
+
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(150);
+
+pub struct Config {
+    pub name: Option<String>,
+    pub port: u16,
+    pub download_dir: PathBuf,
+    pub visible: bool,
+    pub use_bluetooth: bool,
+}
+
+struct Tracked {
+    transfer: Transfer,
+    last_sent: Instant,
+}
+
+type Transfers = Arc<Mutex<HashMap<String, Tracked>>>;
+
+pub struct Service {
+    rqs: RQS,
+    outgoing: mpsc::Sender<SendInfo>,
+    devices: broadcast::Sender<EndpointInfo>,
+    transfers: Transfers,
+    events: mpsc::UnboundedSender<Event>,
+    discovering: bool,
+    next_id: u64,
+}
+
+impl Service {
+    pub async fn start(config: Config, events: mpsc::UnboundedSender<Event>) -> anyhow::Result<Self> {
+        let mut rqs = RQS::new(
+            visibility(config.visible),
+            Some(config.port.into()),
+            Some(config.download_dir),
+            config.name,
+        );
+        rqs.use_bluetooth = config.use_bluetooth;
+
+        let messages = rqs.message_sender.subscribe();
+        let (outgoing, _) = rqs
+            .run()
+            .await
+            .with_context(|| format!("Couldn't listen on port {}", config.port))?;
+
+        let (devices, found) = broadcast::channel(64);
+        let transfers = Transfers::default();
+        tokio::spawn(forward_devices(found, events.clone()));
+        tokio::spawn(forward_transfers(messages, transfers.clone(), events.clone()));
+
+        let _ = events.send(Event::Ready {
+            name: rqs.get_device_name(),
+            port: rqs.port_number.unwrap_or_default(),
+        });
+
+        Ok(Self {
+            rqs,
+            outgoing,
+            devices,
+            transfers,
+            events,
+            discovering: false,
+            next_id: 0,
+        })
+    }
+
+    pub async fn stop(&mut self) {
+        let _ = tokio::time::timeout(Duration::from_secs(2), self.rqs.stop()).await;
+    }
+
+    pub async fn handle(&mut self, command: Command) -> anyhow::Result<()> {
+        match command {
+            Command::SetVisible { value } => self.rqs.change_visibility(visibility(value)),
+            Command::Discover { value } => self.set_discovering(value)?,
+            Command::SendFiles { device, name, files } => {
+                let files = readable_files(files)?;
+                self.send(device, name, OutboundPayload::Files(files)).await?;
+            }
+            Command::SendText { device, name, text } => {
+                if text.trim().is_empty() {
+                    bail!("There is no text to send");
+                }
+                let text_type = if is_url(&text) { TextPayloadType::Url } else { TextPayloadType::Text };
+                let text = if text_type == TextPayloadType::Url { text.trim().into() } else { text };
+                self.send(device, name, OutboundPayload::Text { text, text_type }).await?;
+            }
+            Command::Accept { id } => self.act(id, TransferAction::ConsentAccept)?,
+            Command::Reject { id } => self.act(id, TransferAction::ConsentDecline)?,
+            Command::Cancel { id } => self.act(id, TransferAction::TransferCancel)?,
+        }
+        Ok(())
+    }
+
+    fn set_discovering(&mut self, value: bool) -> anyhow::Result<()> {
+        if value == self.discovering {
+            return Ok(());
+        }
+        if value {
+            self.rqs.discovery(self.devices.clone())?;
+        } else {
+            self.rqs.stop_discovery();
+        }
+        self.discovering = value;
+        Ok(())
+    }
+
+    async fn send(&mut self, device: String, name: String, payload: OutboundPayload) -> anyhow::Result<()> {
+        self.next_id += 1;
+        let id = format!("out-{}", self.next_id);
+
+        let (content, files, text) = match &payload {
+            OutboundPayload::Files(files) => (Content::Files, files.clone(), String::new()),
+            OutboundPayload::Text { text, text_type } => (
+                if *text_type == TextPayloadType::Url { Content::Url } else { Content::Text },
+                vec![],
+                text.clone(),
+            ),
+        };
+        let transfer = Transfer {
+            id: id.clone(),
+            direction: Direction::Out,
+            phase: Phase::Connecting,
+            device: name.clone(),
+            device_kind: "unknown",
+            pin: String::new(),
+            content,
+            files,
+            text,
+            ssid: String::new(),
+            total: 0,
+            done: 0,
+        };
+        self.transfers.lock().unwrap().insert(
+            id.clone(),
+            Tracked { transfer: transfer.clone(), last_sent: Instant::now() },
+        );
+        let _ = self.events.send(Event::Transfer(transfer));
+
+        self.outgoing
+            .send(SendInfo { id, name, addr: device, ob: payload })
+            .await
+            .context("The sharing service has stopped")
+    }
+
+    fn act(&self, id: String, action: TransferAction) -> anyhow::Result<()> {
+        if !self.transfers.lock().unwrap().contains_key(&id) {
+            bail!("That transfer is already over");
+        }
+        self.rqs
+            .message_sender
+            .send(ChannelMessage { id, msg: Message::Lib { action } })
+            .context("The sharing service has stopped")?;
+        Ok(())
+    }
+}
+
+fn visibility(visible: bool) -> Visibility {
+    if visible { Visibility::Visible } else { Visibility::Invisible }
+}
+
+fn is_url(text: &str) -> bool {
+    let text = text.trim();
+    (text.starts_with("http://") || text.starts_with("https://")) && !text.contains(char::is_whitespace)
+}
+
+fn readable_files(files: Vec<String>) -> anyhow::Result<Vec<String>> {
+    if files.is_empty() {
+        bail!("No files to send");
+    }
+    for file in &files {
+        let path = Path::new(file);
+        if path.is_dir() {
+            bail!("{file} is a folder; only files can be sent");
+        }
+        std::fs::File::open(path).with_context(|| format!("Can't read {file}"))?;
+        if !path.is_file() {
+            bail!("{file} is not a regular file");
+        }
+    }
+    Ok(files)
+}
+
+fn device_kind(kind: &DeviceType) -> &'static str {
+    match kind {
+        DeviceType::Unknown => "unknown",
+        DeviceType::Phone => "phone",
+        DeviceType::Tablet => "tablet",
+        DeviceType::Laptop => "laptop",
+    }
+}
+
+async fn forward_devices(
+    mut found: broadcast::Receiver<EndpointInfo>,
+    events: mpsc::UnboundedSender<Event>,
+) {
+    loop {
+        let info = match found.recv().await {
+            Ok(info) => info,
+            Err(RecvError::Lagged(_)) => continue,
+            Err(RecvError::Closed) => return,
+        };
+        let event = if info.present == Some(true) {
+            Event::Device {
+                name: info.name.unwrap_or_else(|| info.id.clone()),
+                kind: device_kind(&info.rtype.unwrap_or(DeviceType::Unknown)),
+                id: info.id,
+            }
+        } else {
+            Event::DeviceGone { id: info.id }
+        };
+        let _ = events.send(event);
+    }
+}
+
+async fn forward_transfers(
+    mut messages: broadcast::Receiver<ChannelMessage>,
+    transfers: Transfers,
+    events: mpsc::UnboundedSender<Event>,
+) {
+    loop {
+        match messages.recv().await {
+            Ok(ChannelMessage { id, msg: Message::Client(message) }) => {
+                let changed = apply_message(&mut transfers.lock().unwrap(), &id, message);
+                if let Some(transfer) = changed {
+                    let _ = events.send(Event::Transfer(transfer));
+                }
+            }
+            Ok(_) => {}
+            Err(RecvError::Lagged(missed)) => log::warn!("missed {missed} transfer updates"),
+            Err(RecvError::Closed) => return,
+        }
+    }
+}
+
+/// Folds a library message into the tracked transfer and returns it when the UI should hear about it.
+fn apply_message(
+    transfers: &mut HashMap<String, Tracked>,
+    id: &str,
+    message: MessageClient,
+) -> Option<Transfer> {
+    let phase = phase_of(message.state.as_ref()?, &message.kind)?;
+
+    // A peer that drops out before asking for anything was never shown, so there's nothing to update.
+    if !transfers.contains_key(id) && (phase.is_final() || message.metadata.is_none()) {
+        return None;
+    }
+    let tracked = transfers.entry(id.into()).or_insert_with(|| Tracked {
+        transfer: Transfer {
+            id: id.into(),
+            direction: match message.kind {
+                TransferKind::Inbound => Direction::In,
+                TransferKind::Outbound => Direction::Out,
+            },
+            phase: Phase::Connecting,
+            device: String::new(),
+            device_kind: "unknown",
+            pin: String::new(),
+            content: Content::Files,
+            files: vec![],
+            text: String::new(),
+            ssid: String::new(),
+            total: 0,
+            done: 0,
+        },
+        last_sent: Instant::now(),
+    });
+
+    let phase_changed = tracked.transfer.phase != phase;
+    tracked.transfer.phase = phase;
+    if let Some(metadata) = message.metadata {
+        apply_metadata(&mut tracked.transfer, metadata);
+    }
+
+    if phase.is_final() {
+        return transfers.remove(id).map(|it| it.transfer);
+    }
+    if !phase_changed && tracked.last_sent.elapsed() < PROGRESS_INTERVAL {
+        return None;
+    }
+    tracked.last_sent = Instant::now();
+    Some(tracked.transfer.clone())
+}
+
+fn phase_of(state: &TransferState, kind: &TransferKind) -> Option<Phase> {
+    Some(match (state, kind) {
+        (TransferState::WaitingForUserConsent, _) => Phase::Waiting,
+        (TransferState::SentIntroduction, TransferKind::Outbound) => Phase::Waiting,
+        (TransferState::ReceivingFiles | TransferState::SendingFiles, _) => Phase::Active,
+        (TransferState::Finished, _) => Phase::Finished,
+        (TransferState::Rejected, _) => Phase::Rejected,
+        (TransferState::Cancelled, _) => Phase::Cancelled,
+        (TransferState::Disconnected, _) => Phase::Failed,
+        _ => return None,
+    })
+}
+
+fn apply_metadata(transfer: &mut Transfer, metadata: TransferMetadata) {
+    if let Some(source) = metadata.source {
+        transfer.device = source.name;
+        if source.device_type != DeviceType::Unknown {
+            transfer.device_kind = device_kind(&source.device_type);
+        }
+    }
+    if let Some(pin) = metadata.pin_code {
+        transfer.pin = pin;
+    }
+    transfer.content = match metadata.payload_kind {
+        TransferPayloadKind::Files => Content::Files,
+        TransferPayloadKind::Text => Content::Text,
+        TransferPayloadKind::Url => Content::Url,
+        TransferPayloadKind::WiFi => Content::Wifi,
+    };
+    match metadata.payload {
+        Some(TransferPayload::Files(files)) => transfer.files = files,
+        Some(TransferPayload::Text(text) | TransferPayload::Url(text)) => transfer.text = text,
+        Some(TransferPayload::Wifi { ssid, password, .. }) => {
+            transfer.ssid = ssid;
+            transfer.text = password;
+        }
+        None => match metadata.payload_kind {
+            TransferPayloadKind::WiFi => transfer.ssid = metadata.payload_preview.unwrap_or_default(),
+            _ => transfer.text = metadata.payload_preview.unwrap_or_default(),
+        },
+    }
+    transfer.total = metadata.total_bytes;
+    transfer.done = metadata.ack_bytes;
+}

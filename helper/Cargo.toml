@@ -1,0 +1,25 @@
+[package]
+name = "quickshare-helper"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+anyhow = "1.0"
+env_logger = { version = "0.11", default-features = false }
+log = "0.4"
+rqs_lib = { path = "rqs_lib" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.43", features = ["io-std", "io-util", "macros", "rt-multi-thread", "signal", "sync", "time"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[workspace]
+members = ["rqs_lib"]

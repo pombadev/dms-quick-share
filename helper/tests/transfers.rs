@@ -1,0 +1,235 @@
+//! Runs two helpers against each other over loopback.
+
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+const WAIT: Duration = Duration::from_secs(15);
+
+struct Helper {
+    child: Child,
+    stdin: Option<ChildStdin>,
+    events: Receiver<Value>,
+    port: u64,
+    dir: TempDir,
+}
+
+impl Helper {
+    fn start(name: &str) -> Self {
+        let dir = TempDir::new().unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_quickshare-helper"))
+            .args(["--name", name, "--hidden", "--no-bluetooth", "--dir"])
+            .arg(dir.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        let (tx, events) = channel();
+        std::thread::spawn(move || {
+            for line in stdout.lines().map_while(Result::ok) {
+                let _ = tx.send(serde_json::from_str(&line).expect("every line is JSON"));
+            }
+        });
+        let mut helper = Self { stdin: child.stdin.take(), child, events, port: 0, dir };
+        helper.port = helper.wait(|e| e["event"] == "ready")["port"].as_u64().unwrap();
+        helper
+    }
+
+    fn command(&mut self, command: Value) {
+        writeln!(self.stdin.as_mut().unwrap(), "{command}").unwrap();
+    }
+
+    fn wait(&self, matches: impl Fn(&Value) -> bool) -> Value {
+        let deadline = Instant::now() + WAIT;
+        let mut seen = vec![];
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.events.recv_timeout(left) {
+                Ok(event) if matches(&event) => return event,
+                Ok(event) => seen.push(event),
+                Err(e) => panic!("{e}; saw {seen:#?}"),
+            }
+        }
+    }
+
+    fn wait_phase(&self, phase: &str) -> Value {
+        self.wait(|e| e["event"] == "transfer" && e["phase"] == phase)
+    }
+
+    fn send_files(&mut self, to: &Helper, files: &[&Path]) {
+        let device = format!("127.0.0.1:{}", to.port);
+        self.command(json!({"cmd": "send_files", "device": device, "name": "peer", "files": files}));
+    }
+
+    fn answer(&mut self, answer: &str) -> Value {
+        let request = self.wait_phase("waiting");
+        self.command(json!({"cmd": answer, "id": request["id"]}));
+        request
+    }
+
+    fn saved_files(&self) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(self.dir.path())
+            .unwrap()
+            .map(|it| it.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn sparse_file(path: &Path, size: u64) {
+    fs::File::create(path).unwrap().set_len(size).unwrap();
+}
+
+#[test]
+fn files_arrive_intact_and_never_overwrite() {
+    let (mut alice, mut bob) = (Helper::start("Alice"), Helper::start("Bob"));
+    let source = TempDir::new().unwrap();
+    let big: Vec<u8> = (0..3_000_000u32).map(|i| (i * 7 % 251) as u8).collect();
+    let first = source.path().join("a.bin");
+    fs::create_dir(source.path().join("other")).unwrap();
+    let second = source.path().join("other/a.bin");
+    let empty = source.path().join("empty.txt");
+    fs::write(&first, &big).unwrap();
+    fs::write(&second, b"small").unwrap();
+    fs::write(&empty, b"").unwrap();
+    fs::write(bob.dir.path().join("a.bin"), b"already here").unwrap();
+
+    alice.send_files(&bob, &[&first, &second]);
+    let request = bob.answer("accept");
+    let waiting = alice.wait_phase("waiting");
+    assert_eq!(request["device"], "Alice");
+    assert_eq!(request["total"], 3_000_005);
+    assert_eq!(request["pin"].as_str().unwrap().len(), 4);
+    assert_eq!(request["pin"], waiting["pin"]);
+
+    let done = bob.wait_phase("finished");
+    alice.wait_phase("finished");
+    assert_eq!(done["done"], done["total"]);
+    assert_eq!(bob.saved_files(), ["a (1).bin", "a (2).bin", "a.bin"]);
+    assert_eq!(fs::read(bob.dir.path().join("a.bin")).unwrap(), b"already here");
+    let mut received: Vec<_> = done["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| fs::read(it.as_str().unwrap()).unwrap())
+        .collect();
+    received.sort_by_key(Vec::len);
+    assert!(received[0] == b"small" && received[1] == big);
+}
+
+#[test]
+fn text_and_links_are_delivered_in_full() {
+    let (mut alice, mut bob) = (Helper::start("Alice"), Helper::start("Bob"));
+    let device = format!("127.0.0.1:{}", bob.port);
+    for (text, content) in [("héllo\nworld", "text"), ("https://example.com/a?b=c", "url")] {
+        alice.command(json!({"cmd": "send_text", "device": device, "name": "Bob", "text": text}));
+        assert_eq!(bob.answer("accept")["content"], content);
+        assert_eq!(bob.wait_phase("finished")["text"], text);
+        alice.wait_phase("finished");
+    }
+}
+
+#[test]
+fn declining_saves_nothing_and_tells_the_sender() {
+    let (mut alice, mut bob) = (Helper::start("Alice"), Helper::start("Bob"));
+    let file = alice.dir.path().join("x.txt");
+    fs::write(&file, b"x").unwrap();
+    alice.send_files(&bob, &[&file]);
+    bob.answer("reject");
+    alice.wait_phase("rejected");
+    bob.wait_phase("rejected");
+    assert!(bob.saved_files().is_empty());
+}
+
+#[test]
+fn cancelling_midway_removes_the_partial_file() {
+    for receiver_cancels in [true, false] {
+        let (mut alice, mut bob) = (Helper::start("Alice"), Helper::start("Bob"));
+        let file = alice.dir.path().join("huge.bin");
+        sparse_file(&file, 2 << 30);
+        alice.send_files(&bob, &[&file]);
+        bob.answer("accept");
+        let active = |e: &Value| e["phase"] == "active" && e["done"].as_u64() > Some(0);
+        let canceller = if receiver_cancels { &mut bob } else { &mut alice };
+        let id = canceller.wait(active)["id"].clone();
+        canceller.command(json!({"cmd": "cancel", "id": id}));
+        canceller.wait_phase("cancelled");
+
+        let is_over = |e: &Value| matches!(e["phase"].as_str(), Some("cancelled" | "failed"));
+        let other = if receiver_cancels { &alice } else { &bob };
+        let end = other.wait(is_over);
+        assert!(receiver_cancels || end["phase"] == "cancelled", "{end}");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !bob.saved_files().is_empty() {
+            assert!(Instant::now() < deadline, "partial file left: {:?}", bob.saved_files());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+}
+
+#[test]
+fn receiving_works_while_a_send_waits_for_an_answer() {
+    let (mut alice, mut bob) = (Helper::start("Alice"), Helper::start("Bob"));
+    let mut carol = Helper::start("Carol");
+    let file = alice.dir.path().join("x.txt");
+    fs::write(&file, b"x").unwrap();
+    alice.send_files(&bob, &[&file]);
+    bob.wait_phase("waiting");
+    carol.send_files(&alice, &[&file]);
+    assert_eq!(alice.wait(|e| e["direction"] == "in")["device"], "Carol");
+    bob.command(json!({"cmd": "set_visible", "value": false}));
+}
+
+#[test]
+fn problems_are_reported() {
+    let mut alice = Helper::start("Alice");
+    let file = alice.dir.path().join("x.txt");
+    fs::write(&file, b"x").unwrap();
+    let folder = alice.dir.path().to_owned();
+
+    alice.command(json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "Gone", "files": [file]}));
+    assert_eq!(alice.wait_phase("failed")["device"], "Gone");
+    for bad in [
+        json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "x", "files": [folder]}),
+        json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "x", "files": ["/nope"]}),
+        json!({"cmd": "accept", "id": "nope"}),
+        json!({"cmd": "nope"}),
+    ] {
+        alice.command(bad);
+        alice.wait(|e| e["event"] == "error");
+    }
+
+    let taken = Command::new(env!("CARGO_BIN_EXE_quickshare-helper"))
+        .args(["--hidden", "--no-bluetooth", "--dir", "/tmp", "--port", &alice.port.to_string()])
+        .output()
+        .unwrap();
+    assert!(!taken.status.success());
+    let event: Value = serde_json::from_slice(&taken.stdout).unwrap();
+    assert_eq!(event["event"], "fatal");
+}
+
+#[test]
+fn exits_when_the_shell_goes_away() {
+    let mut alice = Helper::start("Alice");
+    alice.stdin = None;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while alice.child.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "still running");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
