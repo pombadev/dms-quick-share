@@ -158,6 +158,21 @@ pub fn encode_point(unsigned: Bytes) -> Result<Vec<u8>, anyhow::Error> {
     Ok(big_int.to_signed_bytes_be())
 }
 
+/// The opposite of `encode_point`, which drops leading zeros and may add one for the sign.
+pub fn decode_point(x: &[u8], y: &[u8]) -> Result<PublicKey, anyhow::Error> {
+    let mut bytes = vec![0x04];
+    for number in [x, y] {
+        let start = number.iter().position(|it| *it != 0).unwrap_or(number.len());
+        let digits = &number[start..];
+        let padding = 32usize
+            .checked_sub(digits.len())
+            .ok_or_else(|| anyhow!("The other device's key is too long"))?;
+        bytes.extend(std::iter::repeat_n(0, padding));
+        bytes.extend_from_slice(digits);
+    }
+    PublicKey::from_sec1_bytes(&bytes).map_err(|_| anyhow!("The other device's key isn't valid"))
+}
+
 pub fn hkdf_extract_expand(
     salt: &[u8],
     input: &[u8],
@@ -298,6 +313,23 @@ pub fn create_text_preview(text: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_survive_the_trip_even_with_leading_zeros() {
+        use p256::elliptic_curve::sec1::ToEncodedPoint;
+        let mut short_ones = 0;
+        while short_ones < 4 {
+            let (_, key) = gen_ecdsa_keypair();
+            let point = key.to_encoded_point(false);
+            let encode = |it: &[u8]| encode_point(Bytes::from(it.to_vec())).unwrap();
+            let (x, y) = (encode(point.x().unwrap()), encode(point.y().unwrap()));
+            short_ones += usize::from(x.len() < 32 || y.len() < 32);
+            assert_eq!(decode_point(&x, &y).unwrap(), key);
+        }
+        assert!(decode_point(&[1; 32], &[1; 32]).is_err());
+        assert!(decode_point(&[1; 40], &[1; 32]).is_err());
+        assert!(decode_point(&[], &[]).is_err());
+    }
 
     #[test]
     fn sanitize_keeps_names_inside_the_folder() {

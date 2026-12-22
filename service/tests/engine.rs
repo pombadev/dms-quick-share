@@ -1,4 +1,4 @@
-//! Runs two helpers against each other over loopback.
+//! Runs two engines against each other over loopback.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -23,8 +23,8 @@ struct Helper {
 impl Helper {
     fn start(name: &str) -> Self {
         let dir = TempDir::new().unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_quickshare-helper"))
-            .args(["--name", name, "--hidden", "--no-bluetooth", "--dir"])
+        let mut child = Command::new(env!("CARGO_BIN_EXE_qshare"))
+            .args(["engine", "--name", name, "--hidden", "--no-bluetooth", "--dir"])
             .arg(dir.path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -214,8 +214,8 @@ fn problems_are_reported() {
         alice.wait(|e| e["event"] == "error");
     }
 
-    let taken = Command::new(env!("CARGO_BIN_EXE_quickshare-helper"))
-        .args(["--hidden", "--no-bluetooth", "--dir", "/tmp", "--port", &alice.port.to_string()])
+    let taken = Command::new(env!("CARGO_BIN_EXE_qshare"))
+        .args(["engine", "--hidden", "--no-bluetooth", "--dir", "/tmp", "--port", &alice.port.to_string()])
         .output()
         .unwrap();
     assert!(!taken.status.success());
@@ -258,7 +258,7 @@ impl Guard {
         fs::set_permissions(&nmcli, fs::Permissions::from_mode(0o755)).unwrap();
         fs::write(dir.path().join("active"), active).unwrap();
         fs::write(dir.path().join("log"), "").unwrap();
-        let child = Command::new(env!("CARGO_BIN_EXE_quickshare-helper"))
+        let child = Command::new(env!("CARGO_BIN_EXE_qshare"))
             .args(["--wifi-guard", "wlan0", "borrowed", home])
             .env("PATH", format!("{}:/usr/bin:/bin", dir.path().display()))
             .stdin(Stdio::piped())

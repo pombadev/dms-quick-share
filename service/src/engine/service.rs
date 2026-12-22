@@ -13,9 +13,9 @@ use rqs_lib::{
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::mpsc;
 
-use crate::devices::Devices;
-use crate::protocol::{
-    Command, Content, Direction, Event, Phase, Route, Transfer, WifiState,
+use super::devices::Devices;
+use super::protocol::{
+    Command, Content, DeviceKind, Direction, Event, Phase, Route, Transfer, WifiState,
 };
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(150);
@@ -86,17 +86,17 @@ impl Service {
         match command {
             Command::SetVisible { value } => self.rqs.change_visibility(visibility(value)),
             Command::Discover { value } => self.set_discovering(value)?,
-            Command::SendFiles { device, name, files } => {
+            Command::SendFiles { id, device, name, files } => {
                 let files = readable_files(files)?;
-                self.send(device, name, OutboundPayload::Files(files)).await?;
+                self.send(id, device, name, OutboundPayload::Files(files)).await?;
             }
-            Command::SendText { device, name, text } => {
+            Command::SendText { id, device, name, text } => {
                 if text.trim().is_empty() {
                     bail!("There is no text to send");
                 }
                 let text_type = if is_url(&text) { TextPayloadType::Url } else { TextPayloadType::Text };
                 let text = if text_type == TextPayloadType::Url { text.trim().into() } else { text };
-                self.send(device, name, OutboundPayload::Text { text, text_type }).await?;
+                self.send(id, device, name, OutboundPayload::Text { text, text_type }).await?;
             }
             Command::Accept { id } => self.act(id, TransferAction::ConsentAccept)?,
             Command::Reject { id } => self.act(id, TransferAction::ConsentDecline)?,
@@ -120,9 +120,15 @@ impl Service {
         Ok(())
     }
 
-    async fn send(&mut self, device: String, name: String, payload: OutboundPayload) -> anyhow::Result<()> {
+    async fn send(
+        &mut self,
+        id: Option<String>,
+        device: String,
+        name: String,
+        payload: OutboundPayload,
+    ) -> anyhow::Result<()> {
         self.next_id += 1;
-        let id = format!("out-{}", self.next_id);
+        let id = id.unwrap_or_else(|| format!("out-{}", self.next_id));
 
         let (content, files, text) = match &payload {
             OutboundPayload::Files(files) => (Content::Files, files.clone(), String::new()),
@@ -138,7 +144,7 @@ impl Service {
             phase: Phase::Connecting,
             route: Route::Network,
             device: name.clone(),
-            device_kind: "unknown",
+            device_kind: DeviceKind::Unknown,
             pin: String::new(),
             content,
             files,
@@ -180,7 +186,7 @@ fn is_url(text: &str) -> bool {
     (text.starts_with("http://") || text.starts_with("https://")) && !text.contains(char::is_whitespace)
 }
 
-fn readable_files(files: Vec<String>) -> anyhow::Result<Vec<String>> {
+pub fn readable_files(files: Vec<String>) -> anyhow::Result<Vec<String>> {
     if files.is_empty() {
         bail!("No files to send");
     }
@@ -197,12 +203,12 @@ fn readable_files(files: Vec<String>) -> anyhow::Result<Vec<String>> {
     Ok(files)
 }
 
-pub fn device_kind(kind: &DeviceType) -> &'static str {
+pub fn device_kind(kind: &DeviceType) -> DeviceKind {
     match kind {
-        DeviceType::Unknown => "unknown",
-        DeviceType::Phone => "phone",
-        DeviceType::Tablet => "tablet",
-        DeviceType::Laptop => "laptop",
+        DeviceType::Unknown => DeviceKind::Unknown,
+        DeviceType::Phone => DeviceKind::Phone,
+        DeviceType::Tablet => DeviceKind::Tablet,
+        DeviceType::Laptop => DeviceKind::Laptop,
     }
 }
 
@@ -285,7 +291,7 @@ fn apply_message(
             phase: Phase::Connecting,
             route: Route::Network,
             device: String::new(),
-            device_kind: "unknown",
+            device_kind: DeviceKind::Unknown,
             pin: String::new(),
             content: Content::Files,
             files: vec![],

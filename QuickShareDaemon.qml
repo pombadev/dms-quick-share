@@ -1,4 +1,3 @@
-import QtCore
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -12,30 +11,21 @@ import "./components/Format.js" as Format
 PluginComponent {
     id: root
 
-    readonly property int maxFinishedTransfers: 8
-    readonly property int receiveModeSeconds: 600
-
-    readonly property bool wantVisible: pluginData.visible ?? true
-    readonly property string downloadDir: {
-        const custom = String(pluginData.downloadDir ?? "").trim();
-        if (custom)
-            return Paths.expandTilde(custom);
-        return Format.toLocalPath(StandardPaths.writableLocation(StandardPaths.DownloadLocation));
-    }
-    readonly property var helperArgs: {
-        const args = ["--dir", downloadDir, "--port", String(pluginData.port ?? "9300").trim() || "0"];
-        const name = String(pluginData.deviceName ?? "").trim();
-        if (name)
-            args.push("--name", name);
-        if (!(pluginData.useBluetooth ?? true))
-            args.push("--no-bluetooth");
-        return args;
-    }
-    readonly property string helperArgsKey: JSON.stringify(helperArgs)
+    // What the service calls each setting, by the name it has here
+    readonly property var settingNames: ({
+            "visible": "visible",
+            "deviceName": "name",
+            "downloadDir": "download_dir",
+            "port": "port",
+            "useBluetooth": "bluetooth"
+        })
+    property var serviceSettings: null
+    readonly property bool wantVisible: serviceSettings?.visible ?? true
 
     property bool ready: false
     property string deviceName: ""
     property int port: 0
+    property bool effectiveVisible: false
     property string problem: ""
 
     property alias transfers: transferModel
@@ -43,12 +33,10 @@ PluginComponent {
     property int waitingCount: 0
     property int activeCount: 0
     property real activeProgress: 0
-    readonly property bool busy: waitingCount > 0 || activeCount > 0
 
     property double receiveUntil: 0
     property int receiveSecondsLeft: 0
     readonly property bool receiving: receiveSecondsLeft > 0
-    readonly property bool effectiveVisible: wantVisible || receiving
 
     // "away" and "returning" while a transfer has moved this computer's Wi-Fi to another device's network
     property string wifiState: ""
@@ -62,8 +50,8 @@ PluginComponent {
     property int openPopouts: 0
     readonly property bool discovering: ready && hasStaged && openPopouts > 0
 
-    property string runningArgsKey: ""
-    property var requestNotifications: ({})
+    // Until this is set, the settings from before the service existed are still to be handed over
+    readonly property bool settingsHandedOver: pluginData.settingsHandedOver ?? false
 
     ListModel {
         id: transferModel
@@ -73,72 +61,76 @@ PluginComponent {
         id: deviceModel
     }
 
-    onHelperArgsKeyChanged: restartTimer.restart()
-    onBusyChanged: {
-        if (!busy)
-            restartTimer.restart();
-    }
-    onEffectiveVisibleChanged: sendCommand({
-        "cmd": "set_visible",
-        "value": effectiveVisible
-    })
+    onPluginDataChanged: settingsTimer.restart()
     onDiscoveringChanged: {
         deviceModel.clear();
-        sendCommand({
-            "cmd": "discover",
+        request("set_discovering", {
             "value": discovering
         });
     }
-    Component.onCompleted: restartTimer.restart()
-    Component.onDestruction: closeAllRequestNotifications()
+    Component.onCompleted: connection.running = true
+
+    function request(name, details) {
+        if (connection.running)
+            connection.write(JSON.stringify(Object.assign({
+                "cmd": name
+            }, details)) + "\n");
+    }
 
     function setVisible(value) {
-        PluginService.savePluginData("quickShare", "visible", value);
+        request("change_settings", {
+            "settings": {
+                "visible": value
+            }
+        });
     }
 
     function startReceiving() {
         clearStaged();
-        receiveUntil = Date.now() + receiveModeSeconds * 1000;
-        updateReceiveCountdown();
+        request("set_receiving", {
+            "value": true
+        });
     }
 
     function stopReceiving() {
-        receiveUntil = 0;
-        updateReceiveCountdown();
+        if (receiving)
+            request("set_receiving", {
+                "value": false
+            });
     }
 
     function updateReceiveCountdown() {
-        receiveSecondsLeft = Math.max(0, Math.ceil((receiveUntil - Date.now()) / 1000));
+        receiveSecondsLeft = Math.max(0, Math.ceil(receiveUntil - Date.now() / 1000));
     }
 
     function retry() {
         problem = "";
-        runningArgsKey = "";
-        restartTimer.restart();
-    }
-
-    function sendCommand(command) {
-        if (helper.running && ready)
-            helper.write(JSON.stringify(command) + "\n");
+        if (connection.running)
+            request("retry");
+        else
+            connection.running = true;
     }
 
     function accept(id) {
-        sendCommand({
-            "cmd": "accept",
+        request("accept", {
             "id": id
         });
     }
 
     function reject(id) {
-        sendCommand({
-            "cmd": "reject",
+        request("reject", {
             "id": id
         });
     }
 
     function cancel(id) {
-        sendCommand({
-            "cmd": "cancel",
+        request("cancel", {
+            "id": id
+        });
+    }
+
+    function removeTransfer(id) {
+        request("remove", {
             "id": id
         });
     }
@@ -178,21 +170,19 @@ PluginComponent {
         filePicker.open();
     }
 
-    function sendStagedTo(deviceId, name) {
+    function sendStagedTo(deviceId) {
         if (!hasStaged)
             return;
-        const command = {
-            "device": deviceId,
-            "name": name
-        };
-        if (stagedFiles.length > 0) {
-            command.cmd = "send_files";
-            command.files = stagedFiles;
-        } else {
-            command.cmd = "send_text";
-            command.text = stagedText;
-        }
-        sendCommand(command);
+        if (stagedFiles.length > 0)
+            request("send_files", {
+                "device": deviceId,
+                "files": stagedFiles
+            });
+        else
+            request("send_text", {
+                "device": deviceId,
+                "text": stagedText
+            });
         clearStaged();
     }
 
@@ -206,7 +196,7 @@ PluginComponent {
     }
 
     function openFolder(file) {
-        Quickshell.execDetached(["xdg-open", file ? Format.parentDir(file) : downloadDir]);
+        Quickshell.execDetached(["xdg-open", Format.parentDir(file)]);
     }
 
     function openLink(text) {
@@ -221,257 +211,177 @@ PluginComponent {
         ToastService.showInfo(I18n.trFor("quickShare", "Copied to clipboard"));
     }
 
-    function indexOfTransfer(id) {
-        for (let i = 0; i < transferModel.count; i++) {
-            if (transferModel.get(i).transferId === id)
-                return i;
+    // Changes rows in place, so that cards keep their state and animations
+    function updateModel(model, key, rows) {
+        const wanted = new Set(rows.map(row => row[key]));
+        for (let i = model.count - 1; i >= 0; i--) {
+            if (!wanted.has(model.get(i)[key]))
+                model.remove(i);
         }
-        return -1;
-    }
-
-    function removeTransfer(id) {
-        const index = indexOfTransfer(id);
-        if (index >= 0)
-            transferModel.remove(index);
-    }
-
-    function clearFinished() {
-        for (let i = transferModel.count - 1; i >= 0; i--) {
-            if (Format.isFinal(transferModel.get(i).phase))
-                transferModel.remove(i);
-        }
-    }
-
-    function trimFinished() {
-        let kept = 0;
-        for (let i = 0; i < transferModel.count; i++) {
-            if (!Format.isFinal(transferModel.get(i).phase))
-                continue;
-            kept++;
-            if (kept > maxFinishedTransfers)
-                transferModel.remove(i--);
-        }
-    }
-
-    function updateSummary() {
-        let waiting = 0;
-        let active = 0;
-        let done = 0;
-        let total = 0;
-        for (let i = 0; i < transferModel.count; i++) {
-            const item = transferModel.get(i);
-            if (Format.isFinal(item.phase))
-                continue;
-            if (item.phase === "waiting" && item.direction === "in") {
-                waiting++;
-                continue;
+        rows.forEach((row, index) => {
+            let current = index;
+            while (current < model.count && model.get(current)[key] !== row[key])
+                current++;
+            if (current === model.count) {
+                model.insert(index, row);
+                return;
             }
-            active++;
-            done += item.done;
-            total += item.total;
-        }
-        waitingCount = waiting;
-        activeCount = active;
-        activeProgress = total > 0 ? done / total : 0;
-    }
-
-    function handleTransfer(event) {
-        const row = {
-            "transferId": event.id,
-            "direction": event.direction,
-            "phase": event.phase,
-            "route": event.route,
-            "device": event.device,
-            "deviceKind": event.device_kind,
-            "pin": event.pin,
-            "content": event.content,
-            "filesJson": JSON.stringify(event.files),
-            "text": event.text,
-            "ssid": event.ssid,
-            "total": event.total,
-            "done": event.done
-        };
-        const index = indexOfTransfer(event.id);
-        const previousPhase = index >= 0 ? transferModel.get(index).phase : "";
-        if (index >= 0)
-            transferModel.set(index, row);
-        else
-            transferModel.insert(0, row);
-
-        if (event.phase !== previousPhase)
-            handlePhaseChange(event);
-        trimFinished();
-        updateSummary();
-    }
-
-    function handlePhaseChange(event) {
-        if (event.direction === "in" && event.phase === "waiting") {
-            showRequestNotification(event);
-            return;
-        }
-        closeRequestNotification(event.id);
-
-        const device = event.device;
-        switch (event.phase) {
-        case "finished":
-            if (event.direction === "in")
-                showReceivedNotification(event);
-            else
-                ToastService.showInfo(I18n.trFor("quickShare", "Sent to %1").arg(device));
-            break;
-        case "rejected":
-            if (event.direction === "in")
-                removeTransfer(event.id);
-            else
-                ToastService.showWarning(I18n.trFor("quickShare", "%1 declined").arg(device));
-            break;
-        case "failed":
-            ToastService.showError(event.direction === "out" ? I18n.trFor("quickShare", "Couldn't send to %1").arg(device) : I18n.trFor("quickShare", "Transfer from %1 didn't finish").arg(device));
-            break;
-        }
-    }
-
-    function describe(event) {
-        switch (event.content) {
-        case "text":
-            return I18n.trFor("quickShare", "Text");
-        case "url":
-            return I18n.trFor("quickShare", "Link");
-        case "wifi":
-            return I18n.trFor("quickShare", "Wi-Fi network %1").arg(event.ssid);
-        }
-        const names = event.files.map(Format.baseName);
-        const what = names.length === 1 ? names[0] : I18n.trFor("quickShare", "%1 files").arg(names.length);
-        return event.total > 0 ? what + " · " + Format.bytes(event.total) : what;
-    }
-
-    function showRequestNotification(event) {
-        const process = requestNotification.createObject(root, {
-            "transferId": event.id,
-            "summary": I18n.trFor("quickShare", "%1 wants to share").arg(event.device),
-            "body": describe(event) + "\n" + I18n.trFor("quickShare", "PIN %1").arg(event.pin)
+            if (current !== index)
+                model.move(current, index, 1);
+            model.set(index, row);
         });
-        requestNotifications[event.id] = process;
-        process.running = true;
     }
 
-    function closeRequestNotification(id) {
-        const process = requestNotifications[id];
-        delete requestNotifications[id];
-        process?.dismiss();
-    }
-
-    function closeAllRequestNotifications() {
-        for (const id of Object.keys(requestNotifications))
-            closeRequestNotification(id);
-    }
-
-    function showReceivedNotification(event) {
-        const isLink = event.content === "url" && Format.isWebLink(event.text);
-        const actions = event.content === "files" ? [["folder", I18n.trFor("quickShare", "Show in folder")]] : [["copy", I18n.trFor("quickShare", "Copy")]];
-        if (isLink)
-            actions.unshift(["link", I18n.trFor("quickShare", "Open link")]);
-        receivedNotification.createObject(root, {
-            "summary": I18n.trFor("quickShare", "Received from %1").arg(event.device),
-            "body": event.content === "text" || event.content === "url" ? event.text.substring(0, 200) : describe(event),
-            "actions": actions,
-            "text": event.text,
-            "firstFile": event.files[0] ?? ""
-        }).running = true;
-    }
-
-    function handleEvent(line) {
+    function handleLine(line) {
         let event;
         try {
             event = JSON.parse(line);
         } catch (e) {
-            console.warn("quickShare: unreadable helper output:", line);
+            console.warn("quickShare: unreadable output:", line);
             return;
         }
         switch (event.event) {
-        case "ready":
-            ready = true;
-            problem = "";
-            deviceName = event.name;
-            port = event.port;
-            // The setting may have changed while the helper was starting
-            sendCommand({
-                "cmd": "set_visible",
-                "value": effectiveVisible
-            });
-            if (discovering)
-                sendCommand({
-                    "cmd": "discover",
-                    "value": true
-                });
+        case "state":
+            handleState(event);
             break;
-        case "device":
-            forgetDevice(event.id);
-            deviceModel.append({
-                "deviceId": event.id,
-                "name": event.name,
-                "kind": event.kind,
-                "via": event.via
-            });
-            break;
-        case "device_gone":
-            forgetDevice(event.id);
-            break;
-        case "transfer":
-            handleTransfer(event);
-            break;
-        case "wifi":
-            handleWifi(event);
+        case "message":
+            handleMessage(event);
             break;
         case "error":
-            ToastService.showError(I18n.trFor("quickShare", "Quick Share"), event.message);
+            ToastService.showError(I18n.trFor("quickShare", "Quick Share"), event.text);
             break;
-        case "fatal":
-            problem = event.message;
+        case "stopped":
+            forgetState();
+            problem = I18n.trFor("quickShare", "The Quick Share service isn't running.");
             break;
         }
     }
 
-    function handleWifi(event) {
-        wifiState = event.state;
-        wifiDevice = event.device;
-        switch (event.state) {
-        case "away":
-            ToastService.showInfo(I18n.trFor("quickShare", "Your Wi-Fi is paused while files go to %1").arg(event.device));
+    function handleState(state) {
+        problem = state.problem;
+        ready = state.ready;
+        deviceName = state.name;
+        port = state.port;
+        effectiveVisible = state.visible;
+        receiveUntil = state.receive_until;
+        updateReceiveCountdown();
+        wifiState = state.wifi?.state ?? "";
+        wifiDevice = state.wifi?.device ?? "";
+        waitingCount = state.waiting;
+        activeCount = state.active;
+        activeProgress = state.progress;
+        updateModel(transferModel, "transferId", state.transfers.map(it => ({
+                    "transferId": it.id,
+                    "direction": it.direction,
+                    "phase": it.phase,
+                    "route": it.route,
+                    "device": it.device,
+                    "deviceKind": it.device_kind,
+                    "pin": it.pin,
+                    "content": it.content,
+                    "filesJson": JSON.stringify(it.files),
+                    "text": it.text,
+                    "ssid": it.ssid,
+                    "total": it.total,
+                    "done": it.done
+                })));
+        updateModel(deviceModel, "deviceId", state.devices.map(it => ({
+                    "deviceId": it.id,
+                    "name": it.name,
+                    "kind": it.kind,
+                    "via": it.via
+                })));
+        handleSettings(state.settings);
+    }
+
+    function forgetState() {
+        ready = false;
+        effectiveVisible = false;
+        receiveUntil = 0;
+        updateReceiveCountdown();
+        wifiState = "";
+        waitingCount = 0;
+        activeCount = 0;
+        activeProgress = 0;
+        transferModel.clear();
+        deviceModel.clear();
+    }
+
+    function handleSettings(settings) {
+        const isNew = JSON.stringify(settings) !== JSON.stringify(serviceSettings);
+        serviceSettings = settings;
+        if (!settingsHandedOver)
+            settingsTimer.restart();
+        else if (isNew && !settingsTimer.running)
+            showServiceSettings();
+    }
+
+    // The settings page keeps its own copy, so it has to follow changes made elsewhere.
+    function showServiceSettings() {
+        for (const [here, there] of Object.entries(settingNames)) {
+            const value = there === "port" ? String(serviceSettings.port) : serviceSettings[there];
+            if ((pluginData[here] ?? defaultOf(here)) !== value)
+                PluginService.savePluginData("quickShare", here, value);
+        }
+    }
+
+    function defaultOf(setting) {
+        return ({
+                "visible": true,
+                "port": "9300",
+                "useBluetooth": true
+            })[setting] ?? "";
+    }
+
+    function sendSettings() {
+        if (!serviceSettings)
+            return;
+        const changes = {};
+        for (const [here, there] of Object.entries(settingNames)) {
+            // Ones that were never set here say nothing about what the service should use
+            if (!settingsHandedOver && pluginData[here] === undefined)
+                continue;
+            let value = pluginData[here] ?? defaultOf(here);
+            if (there === "port")
+                value = /^\d+$/.test(String(value).trim()) ? Number(value) : value;
+            if (value !== serviceSettings[there])
+                changes[there] = value;
+        }
+        if (Object.keys(changes).length > 0)
+            request("change_settings", {
+                "settings": changes
+            });
+        if (!settingsHandedOver)
+            PluginService.savePluginData("quickShare", "settingsHandedOver", true);
+    }
+
+    function handleMessage(message) {
+        const device = message.device;
+        switch (message.kind) {
+        case "sent":
+            ToastService.showInfo(I18n.trFor("quickShare", "Sent to %1").arg(device));
             break;
-        case "back":
+        case "declined":
+            ToastService.showWarning(I18n.trFor("quickShare", "%1 declined").arg(device));
+            break;
+        case "send_failed":
+            ToastService.showError(I18n.trFor("quickShare", "Couldn't send to %1").arg(device));
+            break;
+        case "receive_failed":
+            ToastService.showError(I18n.trFor("quickShare", "Transfer from %1 didn't finish").arg(device));
+            break;
+        case "wifi_away":
+            ToastService.showInfo(I18n.trFor("quickShare", "Your Wi-Fi is paused while files go to %1").arg(device));
+            break;
+        case "wifi_back":
             ToastService.showInfo(I18n.trFor("quickShare", "Back on your usual Wi-Fi"));
             break;
-        case "stuck":
+        case "wifi_stuck":
             ToastService.showError(I18n.trFor("quickShare", "Couldn't get back on your Wi-Fi. Pick it again in the network settings."));
             break;
+        default:
+            ToastService.showError(I18n.trFor("quickShare", "Quick Share"), message.text);
         }
-    }
-
-    function forgetDevice(id) {
-        for (let i = deviceModel.count - 1; i >= 0; i--) {
-            if (deviceModel.get(i).deviceId === id)
-                deviceModel.remove(i);
-        }
-    }
-
-    function handleHelperExit(exitCode) {
-        ready = false;
-        wifiState = "";
-        deviceModel.clear();
-        closeAllRequestNotifications();
-        for (let i = 0; i < transferModel.count; i++) {
-            if (!Format.isFinal(transferModel.get(i).phase))
-                transferModel.setProperty(i, "phase", "failed");
-        }
-        updateSummary();
-
-        if (helperArgsKey !== runningArgsKey) {
-            restartTimer.restart();
-            return;
-        }
-        if (!problem)
-            problem = I18n.trFor("quickShare", "The helper stopped unexpectedly (exit code %1)").arg(exitCode);
     }
 
     Timer {
@@ -481,25 +391,17 @@ PluginComponent {
         onTriggered: root.updateReceiveCountdown()
     }
 
-    // Settings arrive one by one and changing them mid-transfer would cut it off, so restarts are debounced and deferred.
+    // Text settings are saved with every key press
     Timer {
-        id: restartTimer
-        interval: 300
-        onTriggered: {
-            if (root.busy || root.helperArgsKey === root.runningArgsKey)
-                return;
-            if (helper.running) {
-                helper.running = false;
-                return;
-            }
-            root.problem = "";
-            root.runningArgsKey = root.helperArgsKey;
-            const args = [PluginService.getPluginPath("quickShare") + "/bin/quickshare-helper"].concat(root.helperArgs);
-            if (!root.effectiveVisible)
-                args.push("--hidden");
-            helper.command = args;
-            helper.running = true;
-        }
+        id: settingsTimer
+        interval: 600
+        onTriggered: root.sendSettings()
+    }
+
+    Timer {
+        id: reconnectTimer
+        interval: 5000
+        onTriggered: connection.running = true
     }
 
     // A widget that isn't on the bar is created on demand and needs a moment to register.
@@ -509,55 +411,29 @@ PluginComponent {
         onTriggered: BarWidgetService.triggerWidgetPopout("quickShare")
     }
 
+    // Also starts the service. ~/.local/bin is often missing from the PATH that shells are started with.
     Process {
-        id: helper
+        id: connection
+        command: ["sh", "-c", 'PATH="$PATH:$HOME/.local/bin"; exec qshare connect']
         stdinEnabled: true
         stdout: SplitParser {
-            onRead: line => root.handleEvent(line)
+            onRead: line => root.handleLine(line)
         }
         stderr: SplitParser {
-            onRead: line => console.warn("quickShare helper:", line)
+            onRead: line => console.warn("quickShare:", line)
         }
-        onExited: exitCode => root.handleHelperExit(exitCode)
-    }
-
-    Component {
-        id: requestNotification
-
-        ShareNotification {
-            property string transferId: ""
-
-            urgency: "critical"
-            actions: [["accept", I18n.trFor("quickShare", "Accept")], ["decline", I18n.trFor("quickShare", "Decline")]]
-            onChosen: action => {
-                if (action === "accept")
-                    root.accept(transferId);
-                else if (action === "decline")
-                    root.reject(transferId);
-            }
+        onStarted: {
+            root.request("shows_messages", {
+                "value": true
+            });
+            root.request("set_discovering", {
+                "value": root.discovering
+            });
         }
-    }
-
-    Component {
-        id: receivedNotification
-
-        ShareNotification {
-            property string text: ""
-            property string firstFile: ""
-
-            onChosen: action => {
-                switch (action) {
-                case "folder":
-                    root.openFolder(firstFile);
-                    break;
-                case "link":
-                    root.openLink(text);
-                    break;
-                case "copy":
-                    root.copyText(text);
-                    break;
-                }
-            }
+        onExited: exitCode => {
+            root.forgetState();
+            root.problem = exitCode === 127 ? I18n.trFor("quickShare", "qshare isn't installed.") : I18n.trFor("quickShare", "Lost the connection to the Quick Share service.");
+            reconnectTimer.restart();
         }
     }
 

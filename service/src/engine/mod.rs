@@ -1,11 +1,11 @@
-//! Quick Share backend for the DMS plugin.
+//! Does the transfers, in a process of its own so a crash can't take the service down.
 //!
 //! Reads one JSON command per line on stdin and writes one JSON event per line on stdout.
-//! Exits when stdin closes, so it never outlives the shell that started it.
+//! Exits when stdin closes, so it never outlives the service that started it.
 
 mod devices;
-mod protocol;
-mod service;
+pub mod protocol;
+pub mod service;
 
 use std::path::PathBuf;
 
@@ -13,12 +13,10 @@ use anyhow::{Context, bail};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::mpsc;
 
-use rqs_lib::hdl::borrowed_network;
-
 use protocol::{Command, Event};
 use service::{Config, Service};
 
-const USAGE: &str = "quickshare-helper --dir PATH [--name NAME] [--port PORT] [--hidden] [--no-bluetooth]";
+const USAGE: &str = "qshare engine --dir PATH [--name NAME] [--port PORT] [--hidden] [--no-bluetooth]";
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> anyhow::Result<Config> {
     let mut config = Config {
@@ -45,14 +43,8 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> anyhow::Result<Config> 
     Ok(config)
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("off")).init();
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|it| it == borrowed_network::GUARD_ARGUMENT) {
-        std::process::exit(borrowed_network::run_guard(&args[1..]).await?);
-    }
-    let config = parse_args(args.into_iter())?;
+pub async fn run(args: impl Iterator<Item = String>) -> anyhow::Result<()> {
+    let config = parse_args(args)?;
 
     let (events, mut event_queue) = mpsc::unbounded_channel::<Event>();
     let printer = tokio::spawn(async move {

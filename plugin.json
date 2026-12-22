@@ -3,7 +3,7 @@
     "id": "quickShare",
     "name": "Quick Share",
     "description": "Send and receive files, links and text with Android phones and other Quick Share devices on the same network",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "license": "GPL-3.0-only",
     "author": "pombadev",
     "icon": "share",
@@ -15,7 +15,7 @@
     },
     "settings": "./QuickShareSettings.qml",
     "startupCheck": "./StartupCheck.qml",
-    "dependencies": ["notify-send", "xdg-open"],
+    "dependencies": ["qshare", "xdg-open"],
     "requires_dms": ">=2.0.0",
     "permissions": ["settings_read", "settings_write", "process"]
 }

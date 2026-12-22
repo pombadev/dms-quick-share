@@ -1,0 +1,37 @@
+pkgname=qshare-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Quick Share for Linux as a background service that any desktop shell can use'
+arch=('x86_64' 'aarch64')
+url='https://github.com/pombadev/dms-quick-share'
+license=('GPL-3.0-only')
+depends=('dbus' 'gcc-libs' 'glibc' 'xdg-utils')
+makedepends=('cargo' 'git' 'protobuf')
+optdepends=('bluez: find and reach devices over Bluetooth'
+            'networkmanager: send files without a shared network'
+            'wl-clipboard: the Copy button on Wayland'
+            'xclip: the Copy button on X11')
+provides=('qshare')
+conflicts=('qshare')
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd dms-quick-share/service
+  printf '0.1.0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd dms-quick-share/service
+  make build
+}
+
+check() {
+  cd dms-quick-share/service
+  make test
+}
+
+package() {
+  cd dms-quick-share/service
+  make install DESTDIR="$pkgdir" PREFIX=/usr UNITDIR=/usr/lib/systemd/user
+}

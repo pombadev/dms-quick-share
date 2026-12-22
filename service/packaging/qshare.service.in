@@ -1,0 +1,15 @@
+[Unit]
+Description=Quick Share
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=io.github.pombadev.QShare
+ExecStart=@BINDIR@/qshare daemon
+Restart=on-failure
+# Leaves time to go back to the usual Wi-Fi
+TimeoutStopSec=60
+
+[Install]
+WantedBy=graphical-session.target

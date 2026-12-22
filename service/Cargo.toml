@@ -1,0 +1,30 @@
+[package]
+name = "qshare"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Quick Share for Linux as a background service that any desktop shell can use"
+publish = false
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+env_logger = { version = "0.11", default-features = false }
+futures-util = "0.3"
+log = "0.4"
+rqs_lib = { path = "rqs_lib" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.43", features = ["io-std", "io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
+zbus = { version = "6", default-features = false, features = ["proxy", "service", "tokio"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[workspace]
+members = ["rqs_lib"]

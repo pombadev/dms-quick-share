@@ -279,7 +279,7 @@ Column {
                     color: visualFocus ? Theme.surfaceTextHover : "transparent"
                     Accessible.name: name
                     Accessible.description: note.text
-                    onClicked: root.daemon.sendStagedTo(deviceId, name)
+                    onClicked: root.daemon.sendStagedTo(deviceId)
 
                     Column {
                         id: deviceColumn

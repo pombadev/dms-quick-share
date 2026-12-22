@@ -36,10 +36,6 @@ function isWebLink(text) {
     return /^https?:\/\/\S+$/i.test(text);
 }
 
-function escapeMarkup(text) {
-    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
 function deviceIcon(kind) {
     switch (kind) {
     case "phone":

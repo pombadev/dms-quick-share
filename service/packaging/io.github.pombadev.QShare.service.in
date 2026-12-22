@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=io.github.pombadev.QShare
+Exec=@BINDIR@/qshare daemon
+SystemdService=qshare.service

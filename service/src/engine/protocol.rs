@@ -2,23 +2,36 @@ use std::io::Write;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Command {
     SetVisible { value: bool },
     Discover { value: bool },
-    SendFiles { device: String, name: String, files: Vec<String> },
-    SendText { device: String, name: String, text: String },
+    SendFiles {
+        /// Picked by the engine when missing
+        #[serde(default)]
+        id: Option<String>,
+        device: String,
+        name: String,
+        files: Vec<String>,
+    },
+    SendText {
+        #[serde(default)]
+        id: Option<String>,
+        device: String,
+        name: String,
+        text: String,
+    },
     Accept { id: String },
     Reject { id: String },
     Cancel { id: String },
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
     Ready { name: String, port: u32 },
-    Device { id: String, name: String, kind: &'static str, via: Via },
+    Device { id: String, name: String, kind: DeviceKind, via: Via },
     DeviceGone { id: String },
     Transfer(Transfer),
     /// A transfer is using this computer's Wi-Fi for another network
@@ -28,14 +41,14 @@ pub enum Event {
     Fatal { message: String },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Via {
     Network,
     Bluetooth,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WifiState {
     Away,
@@ -45,8 +58,17 @@ pub enum WifiState {
     Stuck,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceKind {
+    Unknown,
+    Phone,
+    Tablet,
+    Laptop,
+}
+
 /// How the data gets across
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Route {
     Network,
@@ -60,14 +82,14 @@ pub enum Route {
     BluetoothOnly,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Direction {
     In,
     Out,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
     Connecting,
@@ -86,7 +108,7 @@ impl Phase {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Content {
     Files,
@@ -95,14 +117,14 @@ pub enum Content {
     Wifi,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Transfer {
     pub id: String,
     pub direction: Direction,
     pub phase: Phase,
     pub route: Route,
     pub device: String,
-    pub device_kind: &'static str,
+    pub device_kind: DeviceKind,
     pub pin: String,
     pub content: Content,
     /// File names while waiting, full paths once saved; full paths when sending

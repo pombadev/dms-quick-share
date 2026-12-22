@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use rqs_lib::hdl::bluetooth::ADDRESS_PREFIX;
 use rqs_lib::{DeviceType, EndpointInfo};
 
-use crate::protocol::{Event, Via};
-use crate::service::device_kind;
+use super::protocol::{DeviceKind, Event, Via};
+use super::service::device_kind;
 
 /// Bluetooth is often quicker to find a device that's also on the network.
 const NETWORK_HEAD_START: Duration = Duration::from_secs(2);
@@ -14,7 +14,7 @@ struct Device {
     /// The same on the network and over Bluetooth
     endpoint_id: Option<String>,
     name: String,
-    kind: &'static str,
+    kind: DeviceKind,
     via: Via,
     found: Instant,
     is_shown: bool,
