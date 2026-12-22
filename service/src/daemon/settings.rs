@@ -4,6 +4,7 @@ use anyhow::{Context, bail};
 use serde_json::Value;
 
 use crate::api::Settings;
+use crate::engine::protocol::{Content, Transfer};
 
 fn file() -> anyhow::Result<PathBuf> {
     Ok(dirs::config_dir().context("There's no home folder")?.join("qshare/settings.json"))
@@ -36,6 +37,13 @@ impl Settings {
         let settings: Self = serde_json::from_value(all)?;
         settings.download_folder()?;
         Ok(settings)
+    }
+
+    pub fn trusts(&self, transfer: &Transfer) -> bool {
+        // Joining a network is never something to do unasked
+        transfer.content != Content::Wifi
+            && !transfer.hardware.is_empty()
+            && self.trusted.iter().any(|it| it.name == transfer.device && it.hardware == transfer.hardware)
     }
 
     pub fn download_folder(&self) -> anyhow::Result<PathBuf> {

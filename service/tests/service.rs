@@ -201,10 +201,12 @@ impl Drop for Desk {
 fn command(address: &str, home: &TempDir) -> Command {
     let mut command = Command::new(QSHARE);
     command
+        .env("QSHARE_NEIGHBOURS", home.path().join("neighbours"))
         .env("DBUS_SESSION_BUS_ADDRESS", address)
         .env("HOME", home.path())
         .env("PATH", format!("{}:/usr/bin:/bin", home.path().join("bin").display()))
-        .env_remove("XDG_CONFIG_HOME");
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("XDG_DATA_HOME");
     command
 }
 
@@ -482,4 +484,98 @@ fn a_press_counts_even_though_it_closes_the_notification() {
         bob.press_and_close(id, "decline");
         client.wait_message("declined");
     }
+}
+
+impl Desk {
+    /// Loopback has no network cards, so tests say which one 127.0.0.1 belongs to.
+    fn sees_card(&self, card: &str) {
+        let table = format!("IP HW Flags HW-address Mask Device\n127.0.0.1 0x1 0x2 {card} * wlan0\n");
+        fs::write(self.home.path().join("neighbours"), table).unwrap();
+    }
+
+    fn request_id(&self) -> String {
+        let deadline = Instant::now() + WAIT;
+        loop {
+            let state = self.state();
+            if let Some(it) = state["transfers"].as_array().unwrap().iter().find(|it| it["phase"] == "waiting") {
+                return it["id"].as_str().unwrap().into();
+            }
+            assert!(Instant::now() < deadline, "no request in {state}");
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    }
+}
+
+#[test]
+fn only_the_very_same_device_is_accepted_without_asking() {
+    let (alice, bob) = (Desk::new("Alice"), Desk::new("Bob"));
+    let device = address_of(&bob.connect());
+    let mut client = alice.connect();
+    client.wait_ready();
+    let mut send = |text: &str| client.ask(json!({"cmd": "send_text", "device": device, "text": text}));
+
+    send("one");
+    let id = bob.request_id();
+    assert!(!bob.run(&["accept", "--always", &id]).status.success(), "nothing to recognise it by");
+    assert_eq!(bob.state()["settings"]["trusted"], json!([]));
+    assert!(bob.run(&["decline", &id]).status.success());
+
+    bob.sees_card("aa:aa:aa:aa:aa:01");
+    send("two");
+    let id = bob.request_id();
+    assert!(bob.run(&["accept", "--always", &id]).status.success());
+    let received = |text: &str| {
+        let deadline = Instant::now() + WAIT;
+        while !bob.state()["transfers"].as_array().unwrap().iter().any(|it| it["phase"] == "finished" && it["text"] == text) {
+            assert!(Instant::now() < deadline, "{text} didn't arrive");
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    };
+    received("two");
+    send("three");
+    received("three");
+
+    bob.sees_card("aa:aa:aa:aa:aa:02");
+    send("from someone with the same name");
+    let id = bob.request_id();
+    assert!(bob.run(&["decline", &id]).status.success());
+
+    bob.sees_card("aa:aa:aa:aa:aa:01");
+    alice.run(&["settings", "name", "Mallory"]);
+    client.wait(|it| it["ready"] == true && it["name"] == "Mallory");
+    client.ask(json!({"cmd": "send_text", "device": device, "text": "under another name"}));
+    bob.request_id();
+}
+
+#[test]
+fn history_is_private_and_can_be_forgotten() {
+    let (alice, bob) = (Desk::new("Alice"), Desk::new("Bob"));
+    let device = address_of(&bob.connect());
+    let mut client = alice.connect();
+    client.wait_ready();
+    for (text, answer, end) in [("yes", "accept", "sent"), ("no", "decline", "declined")] {
+        client.ask(json!({"cmd": "send_text", "device": device, "text": text}));
+        assert!(bob.run(&[answer, &bob.request_id()]).status.success());
+        client.wait_message(end);
+    }
+    let history = |desk: &Desk| -> Value { serde_json::from_slice(&desk.run(&["history", "--json"]).stdout).unwrap() };
+    let sent = history(&alice);
+    let phases: Vec<_> = sent.as_array().unwrap().iter().map(|it| (&it["text"], &it["phase"])).collect();
+    assert_eq!(phases, [(&json!("no"), &json!("rejected")), (&json!("yes"), &json!("finished"))]);
+
+    let file = alice.home.path().join(".local/share/qshare/history.json");
+    assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+
+    client.ask(json!({"cmd": "remove_from_history", "id": sent[0]["id"]}));
+    client.ask(json!({"cmd": "history"}));
+    let left = client.wait(|it| it["event"] == "history");
+    assert_eq!(left["entries"].as_array().unwrap().len(), 1);
+
+    alice.run(&["settings", "history", "off"]);
+    assert_eq!(history(&alice), json!([]));
+    assert!(!file.exists());
+    client.ask(json!({"cmd": "send_text", "device": device, "text": "off the record"}));
+    assert!(bob.run(&["accept", &bob.request_id()]).status.success());
+    client.wait_message("sent");
+    assert_eq!(history(&alice), json!([]));
 }

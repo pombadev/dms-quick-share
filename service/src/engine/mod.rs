@@ -4,8 +4,10 @@
 //! Exits when stdin closes, so it never outlives the service that started it.
 
 mod devices;
+mod neighbours;
 pub mod protocol;
 pub mod service;
+mod speed;
 
 use std::path::PathBuf;
 

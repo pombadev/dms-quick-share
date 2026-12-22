@@ -64,6 +64,9 @@ pub async fn run() -> anyhow::Result<()> {
             line = requests.recv() => {
                 let Some(line) = line else { return Ok(()) };
                 let result = match serde_json::from_str::<Request>(&line) {
+                    Ok(Request::History) => service.history().await.map_err(|e| description(&e)).map(|entries| {
+                        print("history", &format!("{{\"entries\":{entries}}}"));
+                    }),
                     Ok(request) => {
                         match &request {
                             Request::SetDiscovering { value } => is_discovering = *value,

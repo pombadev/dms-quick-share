@@ -14,9 +14,11 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::mpsc;
 
 use super::devices::Devices;
+use super::neighbours;
 use super::protocol::{
     Command, Content, DeviceKind, Direction, Event, Phase, Route, Transfer, WifiState,
 };
+use super::speed::Speed;
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(150);
 
@@ -31,6 +33,7 @@ pub struct Config {
 struct Tracked {
     transfer: Transfer,
     last_sent: Instant,
+    speed: Speed,
 }
 
 type Transfers = Arc<Mutex<HashMap<String, Tracked>>>;
@@ -152,10 +155,12 @@ impl Service {
             ssid: String::new(),
             total: 0,
             done: 0,
+            speed: 0,
+            hardware: String::new(),
         };
         self.transfers.lock().unwrap().insert(
             id.clone(),
-            Tracked { transfer: transfer.clone(), last_sent: Instant::now() },
+            Tracked { transfer: transfer.clone(), last_sent: Instant::now(), speed: Speed::default() },
         );
         let _ = self.events.send(Event::Transfer(transfer));
 
@@ -299,14 +304,23 @@ fn apply_message(
             ssid: String::new(),
             total: 0,
             done: 0,
+            speed: 0,
+            hardware: String::new(),
         },
         last_sent: Instant::now(),
+        speed: Speed::default(),
     });
 
     let phase_changed = tracked.transfer.phase != phase;
     tracked.transfer.phase = phase;
     if let Some(metadata) = message.metadata {
         apply_metadata(&mut tracked.transfer, metadata);
+    }
+    if phase_changed && phase == Phase::Waiting && tracked.transfer.direction == Direction::In {
+        tracked.transfer.hardware = neighbours::hardware_of(id).unwrap_or_default();
+    }
+    if phase == Phase::Active {
+        tracked.transfer.speed = tracked.speed.update(tracked.transfer.done, Instant::now());
     }
 
     if phase.is_final() {

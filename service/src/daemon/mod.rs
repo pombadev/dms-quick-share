@@ -2,6 +2,7 @@
 
 mod bus;
 mod engine_process;
+mod history;
 pub mod notifications;
 mod settings;
 mod state;
@@ -16,11 +17,12 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Instant, sleep_until, timeout};
 use zbus::fdo::DBusProxy;
 
-use crate::api::{Request, State};
-use crate::engine::protocol::{Command, Event};
+use crate::api::{Request, State, TrustedDevice};
+use crate::engine::protocol::{Command, Direction, Event, Phase};
 use crate::engine::service::readable_files;
 use bus::{Answer, Bus};
 use engine_process::Engine;
+use history::History;
 use notifications::{Notifier, Topic};
 use state::Effect;
 
@@ -53,6 +55,7 @@ struct Client {
 struct Daemon {
     state: State,
     bus: Bus,
+    history: History,
     notifier: Notifier,
     inputs: mpsc::UnboundedSender<Input>,
     clients: HashMap<String, Client>,
@@ -78,6 +81,7 @@ pub async fn run() -> anyhow::Result<()> {
     let connection = bus.connection.clone();
     let mut daemon = Daemon {
         state,
+        history: History::load(),
         bus,
         notifier,
         inputs,
@@ -170,7 +174,6 @@ impl Daemon {
     }
 
     fn is_waiting(&self, id: &str) -> bool {
-        use crate::engine::protocol::Phase;
         self.state.transfers.iter().any(|it| it.id == id && it.phase == Phase::Waiting)
     }
 
@@ -186,6 +189,11 @@ impl Daemon {
             }
             Request::Accept { id } => {
                 self.expect_open(&id)?;
+                self.tell_engine(Command::Accept { id }).await;
+            }
+            Request::AlwaysAccept { id } => {
+                self.expect_open(&id)?;
+                self.trust_sender_of(&id)?;
                 self.tell_engine(Command::Accept { id }).await;
             }
             Request::Reject { id } => {
@@ -209,13 +217,40 @@ impl Daemon {
                 let settings = self.state.settings.changed_by(settings)?;
                 settings::save(&settings)?;
                 self.state.settings = settings;
+                if !self.state.settings.history && !self.history.entries.is_empty() {
+                    self.forget_history(None);
+                }
                 if self.engine.is_none() {
                     self.start_afresh(Instant::now() + SETTLE_TIME);
                 }
             }
+            Request::History => return Ok(serde_json::to_string(&self.history.entries)?),
+            Request::RemoveFromHistory { id } => self.forget_history(Some(id)),
+            Request::ClearHistory => self.forget_history(None),
             Request::Retry => self.start_afresh(Instant::now()),
         }
         Ok(String::new())
+    }
+
+    fn forget_history(&mut self, id: Option<u64>) {
+        self.history.forget(id);
+        self.state.history_revision += 1;
+    }
+
+    fn trust_sender_of(&mut self, id: &str) -> anyhow::Result<()> {
+        let transfer = self.state.transfers.iter().find(|it| it.id == id).context("There's no such request")?;
+        anyhow::ensure!(
+            transfer.direction == Direction::In && !transfer.hardware.is_empty(),
+            "This device can't be recognised for certain, so it can only be accepted once"
+        );
+        if self.state.settings.trusts(transfer) {
+            return Ok(());
+        }
+        let mut settings = self.state.settings.clone();
+        settings.trusted.push(TrustedDevice { name: transfer.device.clone(), hardware: transfer.hardware.clone() });
+        settings::save(&settings)?;
+        self.state.settings = settings;
+        Ok(())
     }
 
     fn start_afresh(&mut self, when: Instant) {
@@ -259,9 +294,18 @@ impl Daemon {
         let may_notify = self.state.settings.notifications;
         for effect in effects {
             match effect {
+                Effect::Ask(transfer) if self.state.settings.trusts(&transfer) => {
+                    self.tell_engine(Command::Accept { id: transfer.id }).await;
+                }
                 Effect::Ask(transfer) if may_notify => self.notifier.ask(&transfer),
                 Effect::Received(transfer) if may_notify => self.notifier.received(&transfer),
                 Effect::Ask(_) | Effect::Received(_) => {}
+                Effect::Ended(transfer) => {
+                    if self.state.settings.history {
+                        self.history.add(&transfer, unix_time());
+                        self.state.history_revision += 1;
+                    }
+                }
                 Effect::Answered(id) => self.notifier.answered(&id),
                 Effect::Say(message) => {
                     self.bus.say(&message).await;

@@ -10,6 +10,7 @@ pub enum Effect {
     /// The request no longer needs an answer
     Answered(String),
     Received(Transfer),
+    Ended(Transfer),
     Say(Message),
 }
 
@@ -47,7 +48,10 @@ impl State {
                 None
             }
         };
-        let effects = if previous == Some(transfer.phase) { vec![] } else { effects_of(&transfer) };
+        let mut effects = if previous == Some(transfer.phase) { vec![] } else { effects_of(&transfer) };
+        if transfer.phase.is_final() {
+            effects.push(Effect::Ended(transfer.clone()));
+        }
         if transfer.direction == Direction::In && transfer.phase == Phase::Rejected {
             self.transfers.retain(|it| it.id != transfer.id);
         }
@@ -116,6 +120,7 @@ impl State {
         for transfer in self.transfers.iter_mut().filter(|it| !it.phase.is_final()) {
             transfer.phase = Phase::Failed;
             effects.push(Effect::Answered(transfer.id.clone()));
+            effects.push(Effect::Ended(transfer.clone()));
         }
         self.trim_finished();
         self.summarize();
@@ -167,6 +172,8 @@ mod tests {
             ssid: String::new(),
             total: 100,
             done,
+            speed: 0,
+            hardware: String::new(),
         }
     }
 
@@ -187,7 +194,7 @@ mod tests {
         assert!(step(&mut state, "1", Direction::In, Phase::Active, 60).is_empty());
 
         let end = step(&mut state, "1", Direction::In, Phase::Finished, 100);
-        assert!(matches!(end[..], [Effect::Answered(_), Effect::Received(_)]));
+        assert!(matches!(end[..], [Effect::Answered(_), Effect::Received(_), Effect::Ended(_)]));
         assert!(!state.is_busy());
         assert_eq!(state.transfers.len(), 1);
     }
@@ -223,7 +230,7 @@ mod tests {
     fn an_engine_crash_fails_open_transfers() {
         let mut state = State { ready: true, ..Default::default() };
         step(&mut state, "1", Direction::In, Phase::Waiting, 0);
-        assert_eq!(state.engine_stopped(), [Effect::Answered("1".into())]);
+        assert!(matches!(&state.engine_stopped()[..], [Effect::Answered(_), Effect::Ended(it)] if it.phase == Phase::Failed));
         assert!(!state.ready && !state.is_busy());
         assert_eq!(state.transfers[0].phase, Phase::Failed);
     }

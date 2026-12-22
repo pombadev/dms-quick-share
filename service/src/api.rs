@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::proxy;
 
-use crate::engine::protocol::{DeviceKind, Transfer, Via, WifiState};
+use crate::engine::protocol::{Content, DeviceKind, Direction, Phase, Transfer, Via, WifiState};
 
 pub const BUS_NAME: &str = "io.github.pombadev.QShare";
 pub const BUS_PATH: &str = "/io/github/pombadev/QShare";
@@ -35,6 +35,8 @@ pub struct State {
     /// Only filled while someone is looking for devices
     pub devices: Vec<Device>,
     pub settings: Settings,
+    /// Changes whenever the history does
+    pub history_revision: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -62,6 +64,34 @@ pub struct Settings {
     pub port: u16,
     pub bluetooth: bool,
     pub notifications: bool,
+    /// Whether past transfers are kept
+    pub history: bool,
+    /// Devices whose requests are accepted without asking
+    pub trusted: Vec<TrustedDevice>,
+}
+
+/// Both have to match
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TrustedDevice {
+    pub name: String,
+    pub hardware: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HistoryEntry {
+    pub id: u64,
+    /// In seconds since 1970
+    pub time: u64,
+    pub direction: Direction,
+    pub phase: Phase,
+    pub device: String,
+    pub device_kind: DeviceKind,
+    pub content: Content,
+    pub files: Vec<String>,
+    /// Empty for Wi-Fi networks, whose passwords aren't kept
+    pub text: String,
+    pub ssid: String,
+    pub total: u64,
 }
 
 impl Default for Settings {
@@ -73,6 +103,8 @@ impl Default for Settings {
             port: 9300,
             bluetooth: true,
             notifications: true,
+            history: true,
+            trusted: vec![],
         }
     }
 }
@@ -112,6 +144,8 @@ pub enum Request {
     SendFiles { device: String, files: Vec<String> },
     SendText { device: String, text: String },
     Accept { id: String },
+    /// Accept this request and later ones from the same device. Only works on the same network.
+    AlwaysAccept { id: String },
     Reject { id: String },
     Cancel { id: String },
     /// Take a finished transfer off the list
@@ -123,6 +157,10 @@ pub enum Request {
     /// The asking program shows messages itself, so they needn't be sent as notifications
     ShowsMessages { value: bool },
     ChangeSettings { settings: serde_json::Value },
+    /// `qshare connect` answers with `{"event":"history","entries":[…]}`
+    History,
+    RemoveFromHistory { id: u64 },
+    ClearHistory,
     Retry,
 }
 
@@ -135,6 +173,7 @@ pub trait QShare {
     fn send_files(&self, device: &str, files: &[String]) -> zbus::fdo::Result<String>;
     fn send_text(&self, device: &str, text: &str) -> zbus::fdo::Result<String>;
     fn accept(&self, id: &str) -> zbus::fdo::Result<()>;
+    fn always_accept(&self, id: &str) -> zbus::fdo::Result<()>;
     fn reject(&self, id: &str) -> zbus::fdo::Result<()>;
     fn cancel(&self, id: &str) -> zbus::fdo::Result<()>;
     fn remove(&self, id: &str) -> zbus::fdo::Result<()>;
@@ -143,6 +182,9 @@ pub trait QShare {
     fn set_discovering(&self, value: bool) -> zbus::fdo::Result<()>;
     fn shows_messages(&self, value: bool) -> zbus::fdo::Result<()>;
     fn change_settings(&self, settings: &str) -> zbus::fdo::Result<()>;
+    fn history(&self) -> zbus::fdo::Result<String>;
+    fn remove_from_history(&self, id: u64) -> zbus::fdo::Result<()>;
+    fn clear_history(&self) -> zbus::fdo::Result<()>;
     fn retry(&self) -> zbus::fdo::Result<()>;
 
     #[zbus(property)]
@@ -158,6 +200,7 @@ impl QShareProxy<'_> {
             Request::SendFiles { device, files } => self.send_files(&device, &files).await.map(drop),
             Request::SendText { device, text } => self.send_text(&device, &text).await.map(drop),
             Request::Accept { id } => self.accept(&id).await,
+            Request::AlwaysAccept { id } => self.always_accept(&id).await,
             Request::Reject { id } => self.reject(&id).await,
             Request::Cancel { id } => self.cancel(&id).await,
             Request::Remove { id } => self.remove(&id).await,
@@ -166,6 +209,9 @@ impl QShareProxy<'_> {
             Request::SetDiscovering { value } => self.set_discovering(value).await,
             Request::ShowsMessages { value } => self.shows_messages(value).await,
             Request::ChangeSettings { settings } => self.change_settings(&settings.to_string()).await,
+            Request::History => self.history().await.map(drop),
+            Request::RemoveFromHistory { id } => self.remove_from_history(id).await,
+            Request::ClearHistory => self.clear_history().await,
             Request::Retry => self.retry().await,
         }
     }

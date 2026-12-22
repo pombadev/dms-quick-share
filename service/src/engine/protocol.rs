@@ -135,6 +135,13 @@ pub struct Transfer {
     pub ssid: String,
     pub total: u64,
     pub done: u64,
+    /// Bytes per second, 0 until it's known
+    #[serde(default)]
+    pub speed: u64,
+    /// The sender's network card, only known when it's on the same network. Names can be faked by
+    /// anyone, so this is what "always accept" goes by.
+    #[serde(default)]
+    pub hardware: String,
 }
 
 impl Event {

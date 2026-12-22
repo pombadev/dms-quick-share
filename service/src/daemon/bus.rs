@@ -9,7 +9,7 @@ use zbus::{Connection, connection, fdo, interface};
 use super::Input;
 use crate::api::{BUS_NAME, BUS_PATH, Message, Request};
 
-/// Answers with the id of the new transfer, if the request made one
+/// The id of the new transfer or the history, if that's what the request was about
 pub type Answer = Result<String, String>;
 
 struct Api {
@@ -40,6 +40,11 @@ impl Api {
 
     async fn accept(&self, #[zbus(header)] header: Header<'_>, id: String) -> fdo::Result<()> {
         self.ask(header, Request::Accept { id }).await.map(drop)
+    }
+
+    /// Accepts this request and later ones from the same device.
+    async fn always_accept(&self, #[zbus(header)] header: Header<'_>, id: String) -> fdo::Result<()> {
+        self.ask(header, Request::AlwaysAccept { id }).await.map(drop)
     }
 
     async fn reject(&self, #[zbus(header)] header: Header<'_>, id: String) -> fdo::Result<()> {
@@ -78,6 +83,19 @@ impl Api {
     async fn change_settings(&self, #[zbus(header)] header: Header<'_>, settings: String) -> fdo::Result<()> {
         let settings = serde_json::from_str(&settings).map_err(|e| fdo::Error::InvalidArgs(e.to_string()))?;
         self.ask(header, Request::ChangeSettings { settings }).await.map(drop)
+    }
+
+    /// Past transfers, newest first, as JSON.
+    async fn history(&self, #[zbus(header)] header: Header<'_>) -> fdo::Result<String> {
+        self.ask(header, Request::History).await
+    }
+
+    async fn remove_from_history(&self, #[zbus(header)] header: Header<'_>, id: u64) -> fdo::Result<()> {
+        self.ask(header, Request::RemoveFromHistory { id }).await.map(drop)
+    }
+
+    async fn clear_history(&self, #[zbus(header)] header: Header<'_>) -> fdo::Result<()> {
+        self.ask(header, Request::ClearHistory).await.map(drop)
     }
 
     /// Starts sharing again after a problem.

@@ -9,9 +9,9 @@ use clap::{Parser, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 use zbus::Connection;
 
-use crate::api::{QShareProxy, State};
+use crate::api::{HistoryEntry, QShareProxy, State};
 use crate::daemon;
-use crate::engine::protocol::{Direction, Phase, Transfer};
+use crate::engine::protocol::{Content, Direction, Phase, Transfer};
 
 /// Send and receive files, links and text with Android phones and other Quick Share devices.
 #[derive(Parser)]
@@ -42,6 +42,17 @@ enum Command {
     Accept {
         /// Only needed when there are several
         id: Option<String>,
+        /// Accept later requests from this device too
+        #[arg(long)]
+        always: bool,
+    },
+    /// Show past transfers
+    History {
+        /// Forget all of them
+        #[arg(long)]
+        clear: bool,
+        #[arg(long, conflicts_with = "clear")]
+        json: bool,
     },
     /// Decline a request
     Decline { id: Option<String> },
@@ -101,7 +112,17 @@ pub async fn run() -> anyhow::Result<()> {
             service.change_settings(&json!({"visible": on}).to_string()).await?;
             say(if on { "Visible" } else { "Hidden" });
         }
-        Command::Accept { id } => service.accept(&pick(&service, id, is_request).await?).await?,
+        Command::Accept { id, always } => {
+            let id = pick(&service, id, is_request).await?;
+            if always { service.always_accept(&id).await? } else { service.accept(&id).await? }
+        }
+        Command::History { clear: true, .. } => service.clear_history().await?,
+        Command::History { json: true, .. } => say(&service.history().await?),
+        Command::History { .. } => {
+            for entry in serde_json::from_str::<Vec<HistoryEntry>>(&service.history().await?)? {
+                say(&history_line(&entry));
+            }
+        }
         Command::Decline { id } => service.reject(&pick(&service, id, is_request).await?).await?,
         Command::Cancel { id } => service.cancel(&pick(&service, id, |it| !it.phase.is_final()).await?).await?,
         Command::Status(args) => status::run(&service, args).await?,
@@ -159,6 +180,23 @@ fn setting_value(text: &str) -> Value {
         "off" => json!(false),
         _ => serde_json::from_str(text).ok().filter(|it: &Value| !it.is_string()).unwrap_or(json!(text)),
     }
+}
+
+fn history_line(entry: &HistoryEntry) -> String {
+    let what = match entry.content {
+        Content::Files => entry.files.join(", "),
+        Content::Wifi => format!("Wi-Fi network {}", entry.ssid),
+        Content::Text | Content::Url => entry.text.split_whitespace().collect::<Vec<_>>().join(" "),
+    };
+    let end = match (entry.direction, entry.phase) {
+        (Direction::In, Phase::Finished) => "received from",
+        (Direction::Out, Phase::Finished) => "sent to",
+        (_, Phase::Rejected) => "declined by",
+        (_, Phase::Cancelled) => "cancelled with",
+        _ => "failed with",
+    };
+    let time = chrono::DateTime::from_timestamp(entry.time as i64, 0).unwrap_or_default();
+    format!("{}  {end} {}: {what}", time.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M"), entry.device)
 }
 
 /// Ends quietly when nobody reads the output any more.
