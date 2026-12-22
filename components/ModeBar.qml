@@ -13,7 +13,7 @@ Row {
         property string iconName
         property bool selected
 
-        width: root.width / 2
+        width: root.width / 3
         height: 60
         radius: Theme.cornerRadiusL
         Accessible.name: label
@@ -52,9 +52,10 @@ Row {
     Tab {
         label: I18n.trFor("quickShare", "Receive")
         iconName: "download"
-        selected: root.daemon.receiving
+        selected: root.daemon.receiving && !root.daemon.showHistory
         onClicked: {
-            if (!selected)
+            root.daemon.showHistory = false;
+            if (!root.daemon.receiving)
                 root.daemon.startReceiving();
         }
     }
@@ -62,7 +63,17 @@ Row {
     Tab {
         label: I18n.trFor("quickShare", "Send")
         iconName: "upload"
-        selected: !root.daemon.receiving
-        onClicked: root.daemon.stopReceiving()
+        selected: !root.daemon.receiving && !root.daemon.showHistory
+        onClicked: {
+            root.daemon.showHistory = false;
+            root.daemon.stopReceiving();
+        }
+    }
+
+    Tab {
+        label: I18n.trFor("quickShare", "History")
+        iconName: "history"
+        selected: root.daemon.showHistory
+        onClicked: root.daemon.showHistory = true
     }
 }

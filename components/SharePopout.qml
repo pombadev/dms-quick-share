@@ -136,7 +136,7 @@ PopoutComponent {
                 width: parent.width
                 height: Math.min(contentHeight, 460)
                 contentHeight: transferColumn.implicitHeight
-                visible: root.daemon.transfers.count > 0
+                visible: root.daemon.transfers.count > 0 && !root.daemon.showHistory
                 clip: true
 
                 Column {
@@ -157,14 +157,20 @@ PopoutComponent {
 
             ReceivePanel {
                 width: parent.width
-                visible: root.daemon.ready && root.daemon.receiving
+                visible: root.daemon.ready && root.daemon.receiving && !root.daemon.showHistory
                 live: root.isOpen
                 daemon: root.daemon
             }
 
             SendPanel {
                 width: parent.width
-                visible: root.daemon.ready && !root.daemon.receiving
+                visible: root.daemon.ready && !root.daemon.receiving && !root.daemon.showHistory
+                daemon: root.daemon
+            }
+
+            HistoryPanel {
+                width: parent.width
+                visible: root.daemon.ready && root.daemon.showHistory
                 daemon: root.daemon
             }
 

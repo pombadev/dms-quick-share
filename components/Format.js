@@ -17,6 +17,15 @@ function bytes(count) {
     return (unit === 0 || value >= 100 ? Math.round(value) : value.toFixed(1)) + " " + units[unit];
 }
 
+function duration(seconds) {
+    const whole = Math.ceil(seconds);
+    if (whole < 60)
+        return whole + " s";
+    if (whole < 3600)
+        return Math.ceil(whole / 60) + " min";
+    return Math.floor(whole / 3600) + " h " + Math.ceil(whole % 3600 / 60) + " min";
+}
+
 function baseName(path) {
     return path.substring(path.lastIndexOf("/") + 1);
 }

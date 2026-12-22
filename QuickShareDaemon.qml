@@ -17,9 +17,15 @@ PluginComponent {
             "deviceName": "name",
             "downloadDir": "download_dir",
             "port": "port",
-            "useBluetooth": "bluetooth"
+            "useBluetooth": "bluetooth",
+            "keepHistory": "history"
         })
     property var serviceSettings: null
+    readonly property var trustedDevices: serviceSettings?.trusted ?? []
+
+    property bool showHistory: false
+    property int historyRevision: 0
+    property var history: []
     readonly property bool wantVisible: serviceSettings?.visible ?? true
 
     property bool ready: false
@@ -62,6 +68,18 @@ PluginComponent {
     }
 
     onPluginDataChanged: settingsTimer.restart()
+    onShowHistoryChanged: {
+        if (showHistory)
+            request("history");
+    }
+    onHistoryRevisionChanged: {
+        if (showHistory)
+            request("history");
+    }
+    onOpenPopoutsChanged: {
+        if (openPopouts === 0)
+            showHistory = false;
+    }
     onDiscoveringChanged: {
         deviceModel.clear();
         request("set_discovering", {
@@ -117,6 +135,37 @@ PluginComponent {
         });
     }
 
+    function alwaysAccept(id) {
+        request("always_accept", {
+            "id": id
+        });
+    }
+
+    function stopTrusting(hardware) {
+        request("change_settings", {
+            "settings": {
+                "trusted": trustedDevices.filter(it => it.hardware !== hardware)
+            }
+        });
+    }
+
+    function removeFromHistory(id) {
+        request("remove_from_history", {
+            "id": id
+        });
+    }
+
+    function clearHistory() {
+        request("clear_history");
+    }
+
+    // The device is picked again, because someone else may be using its name by now
+    function stageAgain(id, content, files, text) {
+        const isReady = content === "files" ? stageFiles(files) : stageText(text);
+        if (isReady)
+            removeTransfer(id);
+    }
+
     function reject(id) {
         request("reject", {
             "id": id
@@ -161,6 +210,9 @@ PluginComponent {
 
     function stageClipboard() {
         Proc.runCommand("quickShare.readClipboard", [Proc.dmsBin, "cl", "paste"], (stdout, exitCode) => {
+            const lines = (stdout || "").trim().split(/\r?\n/);
+            if (exitCode === 0 && lines.every(it => it.startsWith("file:///")) && root.stageFiles(lines))
+                return;
             if (exitCode !== 0 || !root.stageText(stdout || ""))
                 ToastService.showWarning(I18n.trFor("quickShare", "There's no text in the clipboard"));
         });
@@ -247,6 +299,9 @@ PluginComponent {
         case "message":
             handleMessage(event);
             break;
+        case "history":
+            history = event.entries;
+            break;
         case "error":
             ToastService.showError(I18n.trFor("quickShare", "Quick Share"), event.text);
             break;
@@ -265,6 +320,7 @@ PluginComponent {
         effectiveVisible = state.visible;
         receiveUntil = state.receive_until;
         updateReceiveCountdown();
+        historyRevision = state.history_revision;
         wifiState = state.wifi?.state ?? "";
         wifiDevice = state.wifi?.device ?? "";
         waitingCount = state.waiting;
@@ -283,7 +339,9 @@ PluginComponent {
                     "text": it.text,
                     "ssid": it.ssid,
                     "total": it.total,
-                    "done": it.done
+                    "done": it.done,
+                    "speed": it.speed,
+                    "hardware": it.hardware
                 })));
         updateModel(deviceModel, "deviceId", state.devices.map(it => ({
                     "deviceId": it.id,
@@ -329,7 +387,8 @@ PluginComponent {
         return ({
                 "visible": true,
                 "port": "9300",
-                "useBluetooth": true
+                "useBluetooth": true,
+                "keepHistory": true
             })[setting] ?? "";
     }
 

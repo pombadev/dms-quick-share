@@ -20,6 +20,8 @@ StyledRect {
     required property string ssid
     required property real total
     required property real done
+    required property real speed
+    required property string hardware
 
     readonly property var files: JSON.parse(filesJson)
     readonly property bool incoming: direction === "in"
@@ -31,6 +33,12 @@ StyledRect {
     readonly property bool isPreparing: phase === "connecting" || route === "asking_for_network" || isJoining
     readonly property bool isJoining: route === "joining_network" || route === "joining_slow_network"
     property bool onSlowBand: false
+    readonly property bool canSendAgain: !incoming && isFinal && phase !== "finished"
+    readonly property string speedText: {
+        if (speed <= 0 || done >= total)
+            return "";
+        return " · " + I18n.trFor("quickShare", "%1/s, %2 left").arg(Format.bytes(speed)).arg(Format.duration((total - done) / speed));
+    }
     readonly property string progressText: I18n.trFor("quickShare", "%1 of %2").arg(Format.bytes(done)).arg(Format.bytes(total))
     readonly property string routeText: {
         switch (route) {
@@ -56,7 +64,7 @@ StyledRect {
                 return I18n.trFor("quickShare", "Asking for a direct Wi-Fi connection…");
             if (isJoining)
                 return I18n.trFor("quickShare", "Switching to its Wi-Fi…");
-            return progressText + routeText;
+            return progressText + (speedText || routeText);
         case "finished":
             return incoming ? I18n.trFor("quickShare", "Received") : I18n.trFor("quickShare", "Sent");
         case "rejected":
@@ -231,10 +239,37 @@ StyledRect {
             color: Theme.surfaceVariantText
         }
 
+        Item {
+            width: parent.width
+            height: Math.max(alwaysLabel.implicitHeight, alwaysToggle.height)
+            visible: root.needsAnswer && root.hardware !== "" && root.content !== "wifi"
+
+            StyledText {
+                id: alwaysLabel
+                anchors.left: parent.left
+                anchors.right: alwaysToggle.left
+                anchors.rightMargin: Theme.spacingM
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.trFor("quickShare", "Always accept from this device on this network")
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+            }
+
+            DToggle {
+                id: alwaysToggle
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                checked: false
+                Accessible.name: alwaysLabel.text
+                onToggled: value => checked = value
+            }
+        }
+
         Row {
             anchors.right: parent.right
             spacing: Theme.spacingS
-            visible: root.needsAnswer || root.received || (root.phase === "waiting" && !root.incoming)
+            visible: root.needsAnswer || root.received || root.canSendAgain || (root.phase === "waiting" && !root.incoming)
 
             DButton {
                 visible: root.phase === "waiting" && !root.incoming
@@ -253,7 +288,14 @@ StyledRect {
             DButton {
                 visible: root.needsAnswer
                 text: I18n.trFor("quickShare", "Accept")
-                onClicked: root.daemon.accept(root.transferId)
+                onClicked: alwaysToggle.checked ? root.daemon.alwaysAccept(root.transferId) : root.daemon.accept(root.transferId)
+            }
+
+            DButton {
+                visible: root.canSendAgain
+                variant: "tonal"
+                text: I18n.trFor("quickShare", "Try again")
+                onClicked: root.daemon.stageAgain(root.transferId, root.content, root.files, root.text)
             }
 
             DButton {
