@@ -26,7 +26,7 @@ use super::{BoxedLink, InnerState, PartialLength, TextPayloadInfo, TextPayloadTy
 use crate::channel::{
     self, ChannelMessage, MessageClient, Route, TransferAction, TransferKind, Wifi,
 };
-use crate::location_nearby_connections::bandwidth_upgrade_negotiation_frame::upgrade_path_info::Medium;
+use crate::location_nearby_connections::connection_request_frame::Medium;
 use crate::location_nearby_connections::bandwidth_upgrade_negotiation_frame::{
     EventType, UpgradePathInfo,
 };
@@ -87,6 +87,7 @@ pub struct OutboundRequest {
     endpoint_id: [u8; 4],
     link: BoxedLink,
     uses_bluetooth: bool,
+    is_low_energy: bool,
     wants_own_network: bool,
     early_offer: Option<UpgradePathInfo>,
     network: Option<BorrowedNetwork>,
@@ -157,6 +158,7 @@ impl OutboundRequest {
             endpoint_id,
             link,
             uses_bluetooth,
+            is_low_energy: false,
             wants_own_network: false,
             early_offer: None,
             network: None,
@@ -300,6 +302,26 @@ impl OutboundRequest {
         Ok(())
     }
 
+    /// These phones choose from a list of ways to continue; others get the only one that's wanted.
+    pub fn use_low_energy(&mut self) {
+        self.is_low_energy = true;
+    }
+
+    fn mediums(&self) -> Vec<Medium> {
+        match (self.wants_own_network, self.is_low_energy) {
+            (true, true) => vec![
+                Medium::WifiLan,
+                Medium::WifiDirect,
+                Medium::WifiHotspot,
+                Medium::BleL2cap,
+            ],
+            (true, false) => vec![Medium::WifiDirect],
+            (false, true) => vec![Medium::BleL2cap],
+            (false, false) if self.uses_bluetooth => vec![Medium::Bluetooth],
+            (false, false) => vec![Medium::WifiLan],
+        }
+    }
+
     pub async fn send_connection_request(&mut self) -> Result<(), anyhow::Error> {
         let device_name = DEVICE_NAME.read().unwrap().clone();
         self.wants_own_network = self.uses_bluetooth
@@ -310,13 +332,6 @@ impl OutboundRequest {
             Some(join_only_metadata(current_frequency().await))
         } else {
             None
-        };
-        let medium = if self.wants_own_network {
-            Medium::WifiDirect
-        } else if self.uses_bluetooth {
-            Medium::Bluetooth
-        } else {
-            Medium::WifiLan
         };
         let request = location_nearby_connections::OfflineFrame {
             version: Some(location_nearby_connections::offline_frame::Version::V1.into()),
@@ -334,7 +349,7 @@ impl OutboundRequest {
                         }
                         .serialize(),
                     ),
-                    mediums: vec![medium.into()],
+                    mediums: self.mediums().into_iter().map(Into::into).collect(),
                     medium_metadata: metadata,
                     ..Default::default()
                 }),

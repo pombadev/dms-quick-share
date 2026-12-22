@@ -1,21 +1,23 @@
 //! Finds and reaches devices over Bluetooth, for when there is no network in common.
 
 use std::collections::HashMap;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow, bail};
-use bluer::l2cap::{self, SeqPacket};
+use bluer::l2cap::{self, Security, SecurityLevel, SeqPacket};
 use bluer::{
     AdapterEvent, Address, AddressType, DiscoveryFilter, DiscoveryTransport, UuidExt, rfcomm,
 };
-use futures::{StreamExt, pin_mut};
+use futures::StreamExt;
 use once_cell::sync::Lazy;
 use tokio::sync::{broadcast, watch};
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 use uuid::{Uuid, uuid};
 
-use super::EndpointInfo;
+use super::nearby_socket::{Framed, Messages, PIPE_SIZE, carry};
+use super::{BoxedLink, EndpointInfo};
 use crate::DeviceType;
 use crate::utils::parse_endpoint_info;
 
@@ -26,10 +28,15 @@ pub(super) const ADVERTISEMENT_UUID: u16 = 0xFEF3;
 pub(super) const SERVICE_ID_HASH: [u8; 3] = [0xFC, 0x9F, 0x5E];
 /// Name-based UUID of "NearbySharing"
 const SERVICE_UUID: Uuid = uuid!("a82efa21-ae5c-3dde-9bbc-f16da7b16c5a");
+const LOW_ENERGY_PREFIX: &str = "le:";
 const SDP_PSM: u16 = 1;
 const MAX_SDP_RESPONSE: usize = 64 * 1024;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+const LOW_ENERGY_ATTEMPTS: usize = 3;
+/// Connecting while the search winds down gives a connection that never works
+const SETTLE_TIME: Duration = Duration::from_millis(500);
 const FORGET_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,7 +44,26 @@ struct Peer {
     endpoint_id: String,
     name: String,
     device_type: DeviceType,
-    address: Address,
+    way: Way,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Way {
+    Classic(Address),
+    /// The address belongs to the advertisement, which doesn't say it itself
+    LowEnergy { channel: u16 },
+}
+
+impl Peer {
+    fn id(&self) -> String {
+        match self.way {
+            Way::Classic(address) => format!("{ADDRESS_PREFIX}{address}"),
+            // These addresses change every few minutes
+            Way::LowEnergy { .. } => {
+                format!("{ADDRESS_PREFIX}{LOW_ENERGY_PREFIX}{}", self.endpoint_id)
+            }
+        }
+    }
 }
 
 struct Reader<'a>(&'a [u8]);
@@ -54,7 +80,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Only the full format is understood: the short one leaves out the Bluetooth address.
+/// Only the full format is understood: the short one doesn't say how to connect.
 fn parse_advertisement(bytes: &[u8]) -> Option<Peer> {
     let mut outer = Reader(bytes);
     let flags = outer.byte()?;
@@ -72,15 +98,32 @@ fn parse_advertisement(bytes: &[u8]) -> Option<Peer> {
     let info_size = inner.byte()?;
     let (device_type, name) = parse_endpoint_info(inner.take(info_size as usize)?).ok()?;
     let address = Address::new(inner.take(6)?.try_into().ok()?);
-    if name.is_empty() || address == Address::any() {
+    let way = if address == Address::any() {
+        Way::LowEnergy {
+            channel: low_energy_channel(outer)?,
+        }
+    } else {
+        Way::Classic(address)
+    };
+    if name.is_empty() {
         return None;
     }
     Some(Peer {
         endpoint_id,
         name,
         device_type,
-        address,
+        way,
     })
+}
+
+fn low_energy_channel(mut rest: Reader) -> Option<u16> {
+    const HAS_CHANNEL: u8 = 1;
+    rest.take(2)?;
+    if rest.byte()? & HAS_CHANNEL == 0 {
+        return None;
+    }
+    let channel = u16::from_be_bytes(rest.take(2)?.try_into().ok()?);
+    (channel != 0).then_some(channel)
 }
 
 pub async fn discover(
@@ -99,29 +142,38 @@ pub async fn discover(
             ..Default::default()
         })
         .await?;
-    let events = adapter.discover_devices_with_changes().await?;
-    pin_mut!(events);
+    let mut events = Some(Box::pin(adapter.discover_devices_with_changes().await?));
+    let mut open_links = QuietAir::watch();
 
     let service = Uuid::from_u16(ADVERTISEMENT_UUID);
-    let mut seen: HashMap<Address, (Peer, Instant)> = HashMap::new();
+    let mut seen: HashMap<String, (Peer, Instant)> = HashMap::new();
     let mut cleanup = tokio::time::interval(Duration::from_secs(5));
 
     loop {
         tokio::select! {
             _ = ctk.cancelled() => return Ok(()),
-            _ = cleanup.tick() => {
-                seen.retain(|address, (_, last_seen)| {
+            Ok(()) = open_links.changed() => {
+                let should_search = *open_links.borrow_and_update() == 0;
+                if should_search && events.is_none() {
+                    seen.values_mut().for_each(|(_, last_seen)| *last_seen = Instant::now());
+                    events = Some(Box::pin(adapter.discover_devices_with_changes().await?));
+                } else if !should_search {
+                    events = None;
+                }
+            }
+            _ = cleanup.tick(), if events.is_some() => {
+                seen.retain(|id, (_, last_seen)| {
                     let is_near = last_seen.elapsed() < FORGET_AFTER;
                     if !is_near {
                         let _ = sender.send(EndpointInfo {
-                            id: format!("{ADDRESS_PREFIX}{address}"),
+                            id: id.clone(),
                             ..Default::default()
                         });
                     }
                     is_near
                 });
             }
-            event = events.next() => {
+            event = next_event(&mut events) => {
                 let Some(event) = event else { bail!("The Bluetooth adapter went away") };
                 let AdapterEvent::DeviceAdded(address) = event else { continue };
                 let Ok(device) = adapter.device(address) else { continue };
@@ -133,13 +185,19 @@ pub async fn discover(
                 let Some(peer) = data.get(&service).and_then(|it| parse_advertisement(it)) else {
                     continue;
                 };
-                let previous = seen.insert(peer.address, (peer.clone(), Instant::now()));
+                let id = peer.id();
+                if let Way::LowEnergy { channel } = peer.way {
+                    let kind = device.address_type().await.unwrap_or(AddressType::LeRandom);
+                    let target = l2cap::SocketAddr::new(address, kind, channel);
+                    LOW_ENERGY_TARGETS.lock().unwrap().insert(id.clone(), target);
+                }
+                let previous = seen.insert(id.clone(), (peer.clone(), Instant::now()));
                 if previous.is_some_and(|(it, _)| it == peer) {
                     continue;
                 }
                 info!("Found {} over Bluetooth", peer.name);
                 let _ = sender.send(EndpointInfo {
-                    id: format!("{ADDRESS_PREFIX}{}", peer.address),
+                    id,
                     endpoint_id: Some(peer.endpoint_id),
                     name: Some(peer.name),
                     rtype: Some(peer.device_type),
@@ -150,6 +208,19 @@ pub async fn discover(
         }
     }
 }
+
+async fn next_event<S: futures::Stream<Item = AdapterEvent> + Unpin>(
+    events: &mut Option<S>,
+) -> Option<AdapterEvent> {
+    match events {
+        Some(events) => events.next().await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Where the low-energy devices that were found can be reached at the moment
+static LOW_ENERGY_TARGETS: Lazy<Mutex<HashMap<String, l2cap::SocketAddr>>> =
+    Lazy::new(Default::default);
 
 static OPEN_LINKS: Lazy<watch::Sender<usize>> = Lazy::new(|| watch::Sender::new(0));
 
@@ -186,8 +257,15 @@ async fn send_once_connected(socket: &SeqPacket, message: &[u8]) -> std::io::Res
     }
 }
 
+pub fn is_low_energy(address: &str) -> bool {
+    address.starts_with(LOW_ENERGY_PREFIX)
+}
+
 /// Neither side has to be paired for this.
-pub async fn connect(address: &str) -> Result<rfcomm::Stream, anyhow::Error> {
+pub async fn connect(address: &str) -> Result<BoxedLink, anyhow::Error> {
+    if is_low_energy(address) {
+        return connect_low_energy(&format!("{ADDRESS_PREFIX}{address}")).await;
+    }
     let address: Address = address.parse()?;
     let channel = timeout(CONNECT_TIMEOUT, find_channel(address))
         .await
@@ -198,7 +276,76 @@ pub async fn connect(address: &str) -> Result<rfcomm::Stream, anyhow::Error> {
     )
     .await
     .context("The device didn't answer over Bluetooth")??;
-    Ok(stream)
+    Ok(Box::new(stream))
+}
+
+/// For phones that keep their usual Bluetooth address to themselves. The transfer talks to one end of
+/// a pipe, and what comes out at the other is wrapped the way these phones expect.
+async fn connect_low_energy(id: &str) -> Result<BoxedLink, anyhow::Error> {
+    let session = bluer::Session::new().await?;
+    let adapter = session.default_adapter().await?;
+    let own_address = adapter.address().await?;
+    let mut problem = anyhow!("The device is no longer there");
+    for attempt in 1..=LOW_ENERGY_ATTEMPTS {
+        let target = LOW_ENERGY_TARGETS.lock().unwrap().get(id).copied();
+        let target = target.context("The device is no longer there")?;
+        if let Ok(device) = adapter.device(target.addr) {
+            let _ = device.disconnect().await;
+        }
+        tokio::time::sleep(SETTLE_TIME).await;
+        match open_low_energy_channel(own_address, target).await {
+            Ok(messages) => {
+                let (transfer, pipe) = tokio::io::duplex(PIPE_SIZE);
+                tokio::spawn(async move {
+                    if let Err(e) = carry(messages, None, pipe).await {
+                        debug!("A Bluetooth connection ended: {e:#}");
+                    }
+                });
+                return Ok(Box::new(transfer));
+            }
+            Err(e) => {
+                debug!("Attempt {attempt} over low-energy Bluetooth: {e:#}");
+                problem = e;
+            }
+        }
+    }
+    Err(problem.context("The device didn't answer over Bluetooth"))
+}
+
+async fn open_low_energy_channel(
+    own_address: Address,
+    target: l2cap::SocketAddr,
+) -> Result<Framed<l2cap::Stream>, anyhow::Error> {
+    let socket = l2cap::Socket::<l2cap::Stream>::new_stream()?;
+    socket.set_security(Security {
+        level: SecurityLevel::Low,
+        key_size: 0,
+    })?;
+    socket.set_recv_mtu(4096)?;
+    socket.bind(l2cap::SocketAddr::new(own_address, AddressType::LePublic, 0))?;
+    let stream = timeout(CONNECT_TIMEOUT, socket.connect(target)).await??;
+    timeout(HANDSHAKE_TIMEOUT, ask_to_start(Framed::new(stream))).await?
+}
+
+async fn ask_to_start<M: Messages>(mut messages: M) -> Result<M, anyhow::Error> {
+    const ASK_TO_START: u8 = 3;
+    const GO_AHEAD: u8 = 23;
+    // The same early "connected" as in `send_once_connected`
+    while let Err(e) = messages.send(&[ASK_TO_START]).await {
+        let is_too_early = e
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|it| it.kind() == std::io::ErrorKind::NotConnected);
+        if !is_too_early {
+            return Err(e);
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    while let Some(answer) = messages.receive().await? {
+        if answer == [GO_AHEAD] {
+            return Ok(messages);
+        }
+    }
+    bail!("The device hung up")
 }
 
 /// Asks the device which RFCOMM channel Quick Share listens on.
@@ -291,7 +438,39 @@ mod tests {
         assert_eq!(peer.endpoint_id, "AB12");
         assert_eq!(peer.name, "Télé");
         assert_eq!(peer.device_type, DeviceType::Tablet);
-        assert_eq!(peer.address.to_string(), "02:11:22:33:44:55");
+        assert_eq!(peer.id(), "bt:02:11:22:33:44:55");
+    }
+
+    #[test]
+    fn devices_without_a_classic_address_need_a_channel() {
+        let mut bytes = advertisement("Phone");
+        let end = bytes.len() - 5;
+        bytes[end - 8..end - 2].fill(0);
+        let peer = parse_advertisement(&bytes).unwrap();
+        assert_eq!(peer.way, Way::LowEnergy { channel: 0x87 });
+        assert_eq!(peer.id(), "bt:le:AB12");
+        bytes[end + 2] = 0;
+        assert_eq!(parse_advertisement(&bytes), None);
+        assert_eq!(parse_advertisement(&bytes[..end + 3]), None);
+    }
+
+    #[test]
+    fn understands_what_this_computer_advertises_itself() {
+        let info = crate::utils::gen_endpoint_info(DeviceType::Laptop as u8, "My laptop");
+        let bytes = super::super::nearby_advertisement::full_advertisement(*b"AB12", &info, Some(0x91));
+        let peer = parse_advertisement(&bytes).unwrap();
+        assert_eq!((peer.name.as_str(), peer.device_type), ("My laptop", DeviceType::Laptop));
+        assert_eq!(peer.way, Way::LowEnergy { channel: 0x91 });
+    }
+
+    #[tokio::test]
+    async fn asks_before_it_starts() {
+        let (computer, phone) = tokio::io::duplex(256);
+        let asking = tokio::spawn(ask_to_start(Framed::new(computer)));
+        let mut phone = Framed::new(phone);
+        assert_eq!(phone.receive().await.unwrap().unwrap(), [3]);
+        phone.send(&[23]).await.unwrap();
+        assert!(asking.await.unwrap().is_ok());
     }
 
     #[test]

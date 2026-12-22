@@ -137,7 +137,7 @@ impl TcpServer {
                     id: id.clone(),
                     msg: channel::Message::Route(Route::Bluetooth),
                 });
-                Box::new(bluetooth::connect(address).await?)
+                bluetooth::connect(address).await?
             }
             None => Box::new(timeout(CONNECT_TIMEOUT, TcpStream::connect(si.addr.clone())).await??),
         };
@@ -154,6 +154,10 @@ impl TcpServer {
                 name: si.name,
             },
         );
+
+        if bluetooth_address.is_some_and(bluetooth::is_low_energy) {
+            or.use_low_energy();
+        }
 
         // Send connection request
         or.send_connection_request().await?;
