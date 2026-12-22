@@ -59,12 +59,12 @@ dms ipc call quickShare status
 ## Limits
 
 - Sharing files without a shared network needs NetworkManager and Wi-Fi. If the temporary network can't be joined,
-  they go over Bluetooth, which is slow. Sending has only been tried with a Samsung tablet: about 37 MB/s with
-  Location on, 2 MB/s with it off.
-- Joining the temporary network takes about 5 seconds. With Location off on the other device it often fails at first
+  they go over Bluetooth, which is slow. It has only been tried with a Samsung tablet, both ways: 15 to 37 MB/s
+  with Location on, 2 MB/s with it off.
+- Joining the temporary network usually takes about 5 seconds, but has taken 34. With Location off on the other device it often fails at first
   and is retried, which can take up to 40 seconds.
-- Receiving without a shared network, and sending to phones that aren't from Samsung, are new and haven't been tried with a
-  real phone yet.
+- Sharing this way with phones that aren't from Samsung hasn't been tried yet. Neither has the case where this computer
+  has to make the temporary network.
 - Folders can't be sent. Zip them first.
 - "Contacts only" and "Your devices" visibility need a Google account and aren't supported.
 

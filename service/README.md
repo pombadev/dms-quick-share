@@ -81,7 +81,8 @@ The DMS plugin in [the folder above](..) is a complete example.
 
 - Sharing without a shared network is experimental. Texts, links and small files go over Bluetooth. For larger ones, one
   of the two makes a temporary Wi-Fi network, so your own Wi-Fi is paused until they have arrived. That needs
-  NetworkManager. Only sending to a Samsung tablet has been tried for real.
+  NetworkManager. It has only been tried with a Samsung tablet, which made the network
+  itself.
 - This computer only makes such a network itself when receiving. When sending, the phone has to.
 - With `interfaces` set, only those network connections are used. If none of them exists, nothing is reachable over the
   network. Bluetooth and the temporary networks aren't affected.
