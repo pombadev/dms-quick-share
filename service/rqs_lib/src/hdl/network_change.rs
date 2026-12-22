@@ -14,7 +14,7 @@ use tokio::net::TcpStream;
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use super::BoxedLink;
+use super::{BoxedLink, interfaces};
 use super::borrowed_network::{Credentials, HostedNetwork, Joiner};
 use crate::location_nearby_connections::bandwidth_upgrade_negotiation_frame::upgrade_path_info::{
     Medium, UpgradePathRequest, WifiHotspotCredentials, WifiLanSocket,
@@ -187,6 +187,10 @@ pub(crate) fn introduced_endpoint(first_frame: &[u8]) -> Option<String> {
         .flatten()
 }
 
+pub(crate) fn is_anyone_expected() -> bool {
+    !EXPECTED.lock().unwrap().is_empty()
+}
+
 pub(crate) fn hand_over(endpoint_id: &str, socket: TcpStream) {
     let expected = EXPECTED.lock().unwrap().remove(endpoint_id);
     if expected.and_then(|it| it.send(socket).ok()).is_none() {
@@ -265,14 +269,15 @@ pub(super) fn join_only_metadata(ap_frequency: Option<i32>) -> MediumMetadata {
 /// normally uses is the best guess.
 pub(crate) fn address_shared_with(other: Option<Ipv4Addr>) -> Option<Ipv4Addr> {
     let Some(other) = other else {
-        return usual_address();
+        return usual_address().filter(|it| interfaces::may_use((*it).into()));
     };
-    get_if_addrs().ok()?.into_iter().find_map(|it| {
+    let own = get_if_addrs().ok()?.into_iter().find_map(|it| {
         let IfAddr::V4(own) = it.addr else {
             return None;
         };
         is_same_network(own.ip, other, own.netmask).then_some(own.ip)
-    })
+    });
+    own.filter(|it| interfaces::may_use((*it).into()))
 }
 
 fn is_same_network(a: Ipv4Addr, b: Ipv4Addr, mask: Ipv4Addr) -> bool {

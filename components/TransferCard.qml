@@ -30,8 +30,9 @@ StyledRect {
     readonly property bool received: incoming && phase === "finished"
     readonly property bool isLink: content === "url" && Format.isWebLink(text)
 
-    readonly property bool isPreparing: phase === "connecting" || route === "asking_for_network" || isJoining
+    readonly property bool isPreparing: phase === "connecting" || isChangingNetwork
     readonly property bool isJoining: route === "joining_network" || route === "joining_slow_network"
+    readonly property bool isChangingNetwork: phase === "active" && (route === "asking_for_network" || route === "making_network" || isJoining)
     property bool onSlowBand: false
     readonly property bool canSendAgain: !incoming && isFinal && phase !== "finished"
     readonly property string speedText: {
@@ -62,6 +63,8 @@ StyledRect {
         case "active":
             if (route === "asking_for_network")
                 return I18n.trFor("quickShare", "Asking for a direct Wi-Fi connection…");
+            if (route === "making_network")
+                return I18n.trFor("quickShare", "Making a Wi-Fi network for them…");
             if (isJoining)
                 return I18n.trFor("quickShare", "Switching to its Wi-Fi…");
             return progressText + (speedText || routeText);

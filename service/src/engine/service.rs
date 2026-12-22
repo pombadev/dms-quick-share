@@ -28,6 +28,8 @@ pub struct Config {
     pub download_dir: PathBuf,
     pub visible: bool,
     pub use_bluetooth: bool,
+    /// Empty for all
+    pub interfaces: Vec<String>,
 }
 
 struct Tracked {
@@ -55,6 +57,7 @@ impl Service {
             Some(config.download_dir),
             config.name,
         );
+        rqs_lib::hdl::interfaces::choose(config.interfaces);
         rqs.use_bluetooth = config.use_bluetooth;
 
         let messages = rqs.message_sender.subscribe();

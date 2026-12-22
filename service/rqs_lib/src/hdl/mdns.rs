@@ -50,8 +50,10 @@ impl MDnsServer {
     ) -> Result<Self, anyhow::Error> {
         let service_info = Self::build_service(endpoint_id, endpoint_info, service_port)?;
 
+        let daemon = ServiceDaemon::new()?;
+        super::interfaces::limit(&daemon)?;
         Ok(Self {
-            daemon: ServiceDaemon::new()?,
+            daemon,
             service_info,
             ble_receiver,
             visibility_sender,

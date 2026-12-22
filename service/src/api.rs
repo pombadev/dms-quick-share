@@ -62,6 +62,8 @@ pub struct Settings {
     /// Empty for the Downloads folder
     pub download_dir: String,
     pub port: u16,
+    /// Names such as `wlan0 eth0`; empty for every network connection
+    pub interfaces: String,
     pub bluetooth: bool,
     pub notifications: bool,
     /// Whether past transfers are kept
@@ -101,6 +103,7 @@ impl Default for Settings {
             name: String::new(),
             download_dir: String::new(),
             port: 9300,
+            interfaces: String::new(),
             bluetooth: true,
             notifications: true,
             history: true,

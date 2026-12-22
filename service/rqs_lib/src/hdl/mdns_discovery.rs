@@ -32,6 +32,7 @@ pub struct MDnsDiscovery {
 impl MDnsDiscovery {
     pub fn new(sender: broadcast::Sender<EndpointInfo>) -> Result<Self, anyhow::Error> {
         let daemon = ServiceDaemon::new()?;
+        super::interfaces::limit(&daemon)?;
 
         Ok(Self { daemon, sender })
     }

@@ -18,7 +18,7 @@ use tokio::sync::mpsc;
 use protocol::{Command, Event};
 use service::{Config, Service};
 
-const USAGE: &str = "qshare engine --dir PATH [--name NAME] [--port PORT] [--hidden] [--no-bluetooth]";
+const USAGE: &str = "qshare engine --dir PATH [--name NAME] [--port PORT] [--hidden] [--no-bluetooth] [--interface NAME]...";
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> anyhow::Result<Config> {
     let mut config = Config {
@@ -27,6 +27,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> anyhow::Result<Config> 
         download_dir: PathBuf::new(),
         visible: true,
         use_bluetooth: true,
+        interfaces: vec![],
     };
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("{arg} needs a value"));
@@ -35,6 +36,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> anyhow::Result<Config> 
             "--name" => config.name = Some(value()?).filter(|it| !it.trim().is_empty()),
             "--port" => config.port = value()?.parse().context("--port must be 0-65535")?,
             "--hidden" => config.visible = false,
+            "--interface" => config.interfaces.push(value()?),
             "--no-bluetooth" => config.use_bluetooth = false,
             _ => bail!("Unknown argument {arg}\n{USAGE}"),
         }

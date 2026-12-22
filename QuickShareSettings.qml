@@ -15,7 +15,7 @@ PluginSettings {
     ToggleSetting {
         settingKey: "visible"
         label: I18n.trFor("quickShare", "Visible to nearby devices")
-        description: I18n.trFor("quickShare", "Lets devices on your network find this computer. You still have to accept every transfer, except from devices you always accept from.")
+        description: I18n.trFor("quickShare", "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.")
         defaultValue: true
     }
 
@@ -38,10 +38,17 @@ PluginSettings {
         defaultValue: "9300"
     }
 
+    StringSetting {
+        settingKey: "interfaces"
+        label: I18n.trFor("quickShare", "Only share over")
+        description: I18n.trFor("quickShare", "Names of network connections, such as wlan0 eth0. Useful to leave out a VPN or a public network.")
+        placeholder: I18n.trFor("quickShare", "Every network connection")
+    }
+
     ToggleSetting {
         settingKey: "useBluetooth"
         label: I18n.trFor("quickShare", "Use Bluetooth")
-        description: I18n.trFor("quickShare", "Helps devices find each other, and reaches ones that aren't on your network. Sending files to those pauses your Wi-Fi until they're sent.")
+        description: I18n.trFor("quickShare", "Helps devices find each other, and lets you share with ones that aren't on your network. Larger files pause your Wi-Fi until they have arrived. This never turns Bluetooth on by itself.")
         defaultValue: true
     }
 

@@ -139,7 +139,10 @@ async fn follow(service: &QShareProxy<'_>, id: &str) -> anyhow::Result<()> {
                         show(format!("Waiting for {} to accept. PIN {}", transfer.device, transfer.pin));
                     }
                     Phase::Active => match transfer.route {
-                        Route::AskingForNetwork | Route::JoiningNetwork | Route::JoiningSlowNetwork => {
+                        Route::AskingForNetwork
+                        | Route::JoiningNetwork
+                        | Route::JoiningSlowNetwork
+                        | Route::MakingNetwork => {
                             show("Switching to its Wi-Fi…".into());
                         }
                         _ => {

@@ -72,6 +72,9 @@ impl Settings {
         if !name.is_empty() {
             args.extend(["--name".into(), name.into()]);
         }
+        for interface in self.interfaces.split([',', ' ']).filter(|it| !it.is_empty()) {
+            args.extend(["--interface".into(), interface.into()]);
+        }
         if !self.bluetooth {
             args.push("--no-bluetooth".into());
         }
@@ -97,6 +100,14 @@ mod tests {
         ] {
             assert!(settings.changed_by(bad.clone()).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn networks_can_be_separated_any_way() {
+        let settings = Settings { interfaces: " wlan0, eth0".into(), ..Default::default() };
+        let args = settings.engine_args().unwrap().join(" ");
+        assert!(args.contains("--interface wlan0 --interface eth0"), "{args}");
+        assert!(!Settings::default().engine_args().unwrap().contains(&"--interface".into()));
     }
 
     #[test]

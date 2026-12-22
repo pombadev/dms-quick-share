@@ -10,7 +10,10 @@ use tokio_util::sync::CancellationToken;
 
 use crate::channel::{self, ChannelMessage, MessageClient, Route, TransferKind};
 use crate::errors::AppError;
-use crate::hdl::network_change::{hand_over, introduced_endpoint, read_short_frame};
+use crate::hdl::network_change::{
+    hand_over, introduced_endpoint, is_anyone_expected, read_short_frame,
+};
+use crate::hdl::interfaces;
 use crate::hdl::{BluetoothOrigin, BoxedLink, bluetooth, InboundRequest, OutboundPayload, OutboundRequest, TransferState};
 use crate::utils::RemoteDeviceInfo;
 
@@ -208,6 +211,13 @@ async fn receive_over_network(
     address: SocketAddr,
     sender: Sender<ChannelMessage>,
 ) {
+    let is_welcome = socket
+        .local_addr()
+        .is_ok_and(|it| interfaces::may_use(it.ip()));
+    // A network made for one transfer isn't one of the chosen ones
+    if !is_welcome && !is_anyone_expected() {
+        return;
+    }
     let first_frame = match timeout(FIRST_FRAME_TIMEOUT, read_short_frame(&mut socket)).await {
         Ok(Ok(frame)) => frame,
         _ => {
@@ -217,6 +227,7 @@ async fn receive_over_network(
     };
     match introduced_endpoint(&first_frame) {
         Some(endpoint_id) => hand_over(&endpoint_id, socket),
+        None if !is_welcome => {}
         None => {
             receive(Box::new(socket), Some(first_frame), None, address.to_string(), sender).await;
         }

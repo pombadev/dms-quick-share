@@ -20,6 +20,7 @@ pub mod bluetooth;
 #[cfg(all(feature = "experimental", target_os = "linux"))]
 pub mod bluetooth_receiver;
 pub mod borrowed_network;
+pub mod interfaces;
 mod link;
 pub use link::*;
 mod inbound;

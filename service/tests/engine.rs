@@ -22,10 +22,15 @@ struct Helper {
 
 impl Helper {
     fn start(name: &str) -> Self {
+        Self::start_with(name, &[])
+    }
+
+    fn start_with(name: &str, more: &[&str]) -> Self {
         let dir = TempDir::new().unwrap();
         let mut child = Command::new(env!("CARGO_BIN_EXE_qshare"))
             .args(["engine", "--name", name, "--hidden", "--no-bluetooth", "--dir"])
             .arg(dir.path())
+            .args(more)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -193,6 +198,23 @@ fn receiving_works_while_a_send_waits_for_an_answer() {
     carol.send_files(&alice, &[&file]);
     assert_eq!(alice.wait(|e| e["direction"] == "in")["device"], "Carol");
     bob.command(json!({"cmd": "set_visible", "value": false}));
+}
+
+#[test]
+fn only_chosen_network_connections_are_used() {
+    let mut sender = Helper::start("sender");
+    let file = sender.dir.path().join("a.txt");
+    fs::write(&file, "a").unwrap();
+
+    let elsewhere = Helper::start_with("elsewhere", &["--interface", "wlan99"]);
+    sender.send_files(&elsewhere, &[&file]);
+    sender.wait_phase("failed");
+    assert!(elsewhere.events.try_iter().next().is_none(), "nobody should be asked");
+
+    let mut here = Helper::start_with("here", &["--interface", "wlan99", "--interface", "lo"]);
+    sender.send_files(&here, &[&file]);
+    here.answer("accept");
+    here.wait_phase("finished");
 }
 
 #[test]

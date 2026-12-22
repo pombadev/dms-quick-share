@@ -17,6 +17,7 @@ PluginComponent {
             "deviceName": "name",
             "downloadDir": "download_dir",
             "port": "port",
+            "interfaces": "interfaces",
             "useBluetooth": "bluetooth",
             "keepHistory": "history"
         })
