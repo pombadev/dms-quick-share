@@ -299,9 +299,6 @@
   "On the other device, share something with Quick Share and pick “%1”.": {
     "On the other device, share something with Quick Share and pick “%1”.": "Kitame įrenginyje dalykitės per „Quick Share“ ir pasirinkite „%1“."
   },
-  "Stop": {
-    "Stop": "Stabdyti"
-  },
   "Show more": {
     "Show more": "Rodyti daugiau"
   },
@@ -311,13 +308,19 @@
   "Back to the top": {
     "Back to the top": "Grįžti į viršų"
   },
-  "Receiving is off. Press Receive to turn it on for 10 minutes.": {
-    "Receiving is off. Press Receive to turn it on for 10 minutes.": "Gavimas išjungtas. Paspauskite „Gauti“, kad įjungtumėte jį 10 minučių."
-  },
   "Always allow receiving": {
     "Always allow receiving": "Visada leisti gauti"
   },
-  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": {
-    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": "Tada jūsų tinklo įrenginiai, o įjungus „Bluetooth“ ir esantys netoliese, bet kada gali rasti šį kompiuterį ir prašyti pasidalyti. Kai išjungta, jie tai gali tik 10 minučių po to, kai paspaudžiate „Gauti“. Kiekvieną siuntimą vis tiek turėsite priimti, išskyrus iš visada priimamų įrenginių."
+  "Receiving is off": {
+    "Receiving is off": "Gavimas išjungtas"
+  },
+  "Nobody nearby can find this computer or send it anything.": {
+    "Nobody nearby can find this computer or send it anything.": "Niekas netoliese negali rasti šio kompiuterio ar ko nors jam siųsti."
+  },
+  "Turns off 10 minutes after you close this": {
+    "Turns off 10 minutes after you close this": "Išsijungs praėjus 10 minučių po uždarymo"
+  },
+  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": {
+    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": "Tada jūsų tinklo įrenginiai, o įjungus „Bluetooth“ ir esantys netoliese, bet kada gali rasti šį kompiuterį ir prašyti pasidalyti. Kai išjungta, gavimą įjungiate iššokančiajame lange, ir jis išsijungia savaime. Kiekvieną siuntimą vis tiek turėsite priimti, išskyrus iš visada priimamų įrenginių."
   }
 }

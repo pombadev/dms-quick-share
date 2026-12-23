@@ -299,9 +299,6 @@
   "On the other device, share something with Quick Share and pick “%1”.": {
     "On the other device, share something with Quick Share and pick “%1”.": "Teile auf dem anderen Gerät etwas mit Quick Share und wähle „%1“."
   },
-  "Stop": {
-    "Stop": "Stopp"
-  },
   "Show more": {
     "Show more": "Mehr anzeigen"
   },
@@ -311,13 +308,19 @@
   "Back to the top": {
     "Back to the top": "Zurück nach oben"
   },
-  "Receiving is off. Press Receive to turn it on for 10 minutes.": {
-    "Receiving is off. Press Receive to turn it on for 10 minutes.": "Empfang ist aus. Drücke „Empfangen“, um ihn für 10 Minuten einzuschalten."
-  },
   "Always allow receiving": {
     "Always allow receiving": "Empfang immer erlauben"
   },
-  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": {
-    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": "Geräte in deinem Netzwerk, bei eingeschaltetem Bluetooth auch in deiner Nähe, können diesen Computer dann jederzeit finden und anfragen. Ist dies aus, geht das nur 10 Minuten lang, nachdem du „Empfangen“ gedrückt hast. Du musst weiterhin jede Übertragung annehmen, außer von Geräten, von denen du immer annimmst."
+  "Receiving is off": {
+    "Receiving is off": "Empfang ist aus"
+  },
+  "Nobody nearby can find this computer or send it anything.": {
+    "Nobody nearby can find this computer or send it anything.": "Niemand in der Nähe kann diesen Computer finden oder ihm etwas senden."
+  },
+  "Turns off 10 minutes after you close this": {
+    "Turns off 10 minutes after you close this": "Schaltet sich 10 Minuten nach dem Schließen aus"
+  },
+  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": {
+    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": "Geräte in deinem Netzwerk, bei eingeschaltetem Bluetooth auch in deiner Nähe, können diesen Computer dann jederzeit finden und anfragen. Ist dies aus, schaltest du den Empfang im Popout ein, und er schaltet sich von selbst wieder aus. Du musst weiterhin jede Übertragung annehmen, außer von Geräten, von denen du immer annimmst."
   }
 }

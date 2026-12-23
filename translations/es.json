@@ -299,9 +299,6 @@
   "On the other device, share something with Quick Share and pick “%1”.": {
     "On the other device, share something with Quick Share and pick “%1”.": "En el otro dispositivo, comparte algo con Quick Share y elige «%1»."
   },
-  "Stop": {
-    "Stop": "Detener"
-  },
   "Show more": {
     "Show more": "Mostrar más"
   },
@@ -311,13 +308,19 @@
   "Back to the top": {
     "Back to the top": "Volver arriba"
   },
-  "Receiving is off. Press Receive to turn it on for 10 minutes.": {
-    "Receiving is off. Press Receive to turn it on for 10 minutes.": "La recepción está desactivada. Pulsa Recibir para activarla durante 10 minutos."
-  },
   "Always allow receiving": {
     "Always allow receiving": "Permitir siempre la recepción"
   },
-  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": {
-    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": "Los dispositivos de tu red, o los cercanos si el Bluetooth está activado, podrán encontrar este ordenador y pedir compartir en cualquier momento. Si está desactivado, solo podrán durante 10 minutos después de que pulses Recibir. Tendrás que aceptar cada transferencia, salvo las de dispositivos que aceptas siempre."
+  "Receiving is off": {
+    "Receiving is off": "La recepción está desactivada"
+  },
+  "Nobody nearby can find this computer or send it anything.": {
+    "Nobody nearby can find this computer or send it anything.": "Nadie cercano puede encontrar este ordenador ni enviarle nada."
+  },
+  "Turns off 10 minutes after you close this": {
+    "Turns off 10 minutes after you close this": "Se desactiva 10 minutos después de cerrar esto"
+  },
+  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": {
+    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": "Los dispositivos de tu red, o los cercanos si el Bluetooth está activado, podrán encontrar este ordenador y pedir compartir en cualquier momento. Si está desactivado, activas la recepción en la ventana y se desactiva sola. Tendrás que aceptar cada transferencia, salvo las de dispositivos que aceptas siempre."
   }
 }

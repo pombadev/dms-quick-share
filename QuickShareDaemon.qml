@@ -44,10 +44,10 @@ PluginComponent {
 
     property double receiveUntil: 0
     property int receiveSecondsLeft: 0
-    // When it's always on, there's no countdown
-    readonly property bool receiving: receiveSecondsLeft > 0 && !wantVisible
+    readonly property bool receiving: wantVisible || receiveSecondsLeft > 0
+    readonly property bool receivingForNow: receiving && !wantVisible
     property bool receiveChosen: false
-    readonly property bool showReceive: !showHistory && (receiving || (wantVisible && receiveChosen))
+    readonly property bool showReceive: receiveChosen && !showHistory
 
     // "away" and "returning" while a transfer has moved this computer's Wi-Fi to another device's network
     property string wifiState: ""
@@ -82,10 +82,17 @@ PluginComponent {
             request("history");
     }
     onOpenPopoutsChanged: {
-        if (openPopouts === 0) {
-            showHistory = false;
-            receiveChosen = false;
+        if (openPopouts > 0) {
+            receiveChosen = receivingForNow && !hasStaged;
+            return;
         }
+        showHistory = false;
+        if (receivingForNow)
+            startReceiving();
+    }
+    onReceivingForNowChanged: {
+        if (receivingForNow && openPopouts > 0 && !hasStaged)
+            receiveChosen = true;
     }
     onDiscoveringChanged: {
         deviceModel.clear();
@@ -110,32 +117,29 @@ PluginComponent {
         });
     }
 
+    // It turns itself off after 10 minutes, counted from the last time this was asked
     function startReceiving() {
-        clearStaged();
-        if (wantVisible) {
-            receiveChosen = true;
-            return;
-        }
         request("set_receiving", {
             "value": true
         });
     }
 
     function stopReceiving() {
-        receiveChosen = false;
-        if (receiving)
+        receiveUntil = 0;
+        updateReceiveCountdown();
+        if (wantVisible)
+            setVisible(false);
+        else
             request("set_receiving", {
                 "value": false
             });
     }
 
-    function toggleReceiving() {
-        if (wantVisible)
-            setVisible(false);
-        else if (receiving)
-            stopReceiving();
-        else
+    function setReceiving(value) {
+        if (value)
             startReceiving();
+        else
+            stopReceiving();
     }
 
     function updateReceiveCountdown() {
@@ -219,7 +223,7 @@ PluginComponent {
         const paths = Array.from(urlsOrPaths, Format.toLocalPath).filter(path => path !== "");
         if (paths.length === 0)
             return false;
-        stopReceiving();
+        receiveChosen = false;
         stagedText = "";
         stagedFiles = Array.from(new Set(stagedFiles.concat(paths)));
         return true;
@@ -228,7 +232,7 @@ PluginComponent {
     function stageText(text) {
         if (!text.trim())
             return false;
-        stopReceiving();
+        receiveChosen = false;
         stagedFiles = [];
         stagedText = text;
         return true;
@@ -481,8 +485,17 @@ PluginComponent {
     Timer {
         interval: 1000
         repeat: true
-        running: root.receiving
+        running: root.receivingForNow
         onTriggered: root.updateReceiveCountdown()
+    }
+
+    // Stays on while a popout is open
+    Timer {
+        interval: 5 * 60 * 1000
+        running: root.receivingForNow && root.openPopouts > 0
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.startReceiving()
     }
 
     // Text settings are saved with every key press

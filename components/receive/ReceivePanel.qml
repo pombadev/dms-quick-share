@@ -9,10 +9,8 @@ StyledRect {
     property bool live: true
     readonly property bool compact: daemon.transfers.count > 0
 
-    readonly property string timeLeft: {
-        const seconds = daemon.receiveSecondsLeft;
-        return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-    }
+    readonly property bool isOn: daemon.receiving
+    readonly property string title: isOn ? I18n.trFor("quickShare", "Ready to receive") : I18n.trFor("quickShare", "Receiving is off")
 
     height: compact ? compactRow.height + Theme.spacingM * 2 : column.implicitHeight + Theme.spacingXL * 2
     radius: Theme.cornerRadiusXL
@@ -25,7 +23,7 @@ StyledRect {
         anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: Theme.spacingL
         anchors.rightMargin: Theme.spacingL
-        height: Math.max(compactIcon.height, compactStop.height)
+        height: Math.max(compactIcon.height, compactToggle.height)
         visible: root.compact
 
         DIcon {
@@ -40,24 +38,23 @@ StyledRect {
         StyledText {
             anchors.left: compactIcon.right
             anchors.leftMargin: Theme.spacingM
-            anchors.right: compactStop.left
+            anchors.right: compactToggle.left
             anchors.rightMargin: Theme.spacingS
             anchors.verticalCenter: parent.verticalCenter
-            text: I18n.trFor("quickShare", "Ready to receive")
+            text: root.title
             elide: Text.ElideRight
             font.pixelSize: Theme.fontSizeMedium
             font.weight: Font.Medium
             color: Theme.surfaceText
         }
 
-        DButton {
-            id: compactStop
+        DToggle {
+            id: compactToggle
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.daemon.receiving
-            variant: "outlined"
-            text: I18n.trFor("quickShare", "Stop") + " · " + root.timeLeft
-            onClicked: root.daemon.stopReceiving()
+            checked: root.isOn
+            Accessible.name: I18n.trFor("quickShare", "Receive")
+            onToggled: checked => root.daemon.setReceiving(checked)
         }
     }
 
@@ -85,11 +82,12 @@ StyledRect {
 
                     anchors.fill: parent
                     radius: width / 2
+                    visible: root.isOn
                     color: Theme.withAlpha(Theme.primary, 0.25)
                     opacity: 0
 
                     SequentialAnimation {
-                        running: root.live && root.visible
+                        running: root.live && root.visible && root.isOn
                         loops: Animation.Infinite
 
                         PauseAnimation {
@@ -122,13 +120,13 @@ StyledRect {
                 width: 64
                 height: 64
                 radius: 22
-                color: Theme.primary
+                color: root.isOn ? Theme.primary : Theme.surfaceContainerHighest
 
                 DIcon {
                     anchors.centerIn: parent
                     name: "computer"
                     size: Theme.iconSizeLarge
-                    color: Theme.onPrimary
+                    color: root.isOn ? Theme.onPrimary : Theme.surfaceVariantText
                 }
             }
         }
@@ -136,7 +134,7 @@ StyledRect {
         StyledText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: I18n.trFor("quickShare", "Ready to receive")
+            text: root.title
             font.pixelSize: Theme.fontSizeLarge
             font.weight: Font.Medium
             color: Theme.surfaceText
@@ -145,19 +143,28 @@ StyledRect {
         StyledText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: I18n.trFor("quickShare", "On the other device, share something with Quick Share and pick “%1”.").arg(root.daemon.deviceName)
+            text: root.isOn ? I18n.trFor("quickShare", "On the other device, share something with Quick Share and pick “%1”.").arg(root.daemon.deviceName) : I18n.trFor("quickShare", "Nobody nearby can find this computer or send it anything.")
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceVariantText
         }
 
-        DButton {
+        DToggle {
             anchors.horizontalCenter: parent.horizontalCenter
-            visible: root.daemon.receiving
-            variant: "outlined"
-            text: I18n.trFor("quickShare", "Stop") + " · " + root.timeLeft
-            onClicked: root.daemon.stopReceiving()
+            checked: root.isOn
+            Accessible.name: I18n.trFor("quickShare", "Receive")
+            onToggled: checked => root.daemon.setReceiving(checked)
+        }
+
+        StyledText {
+            width: parent.width
+            visible: root.daemon.receivingForNow
+            horizontalAlignment: Text.AlignHCenter
+            text: I18n.trFor("quickShare", "Turns off 10 minutes after you close this")
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.surfaceVariantText
         }
     }
 }

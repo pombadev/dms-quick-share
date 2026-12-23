@@ -28,7 +28,7 @@ PopoutComponent {
             return "";
         if (!daemon.ready)
             return I18n.trFor("quickShare", "Starting…");
-        return daemon.effectiveVisible ? I18n.trFor("quickShare", "Nearby devices see this computer as “%1”").arg(daemon.deviceName) : I18n.trFor("quickShare", "Receiving is off. Press Receive to turn it on for 10 minutes.");
+        return daemon.effectiveVisible ? I18n.trFor("quickShare", "Nearby devices see this computer as “%1”").arg(daemon.deviceName) : I18n.trFor("quickShare", "Receiving is off");
     }
     spacing: Theme.spacingS
 

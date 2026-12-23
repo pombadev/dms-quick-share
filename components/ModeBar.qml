@@ -55,8 +55,7 @@ Row {
         selected: root.daemon.showReceive
         onClicked: {
             root.daemon.showHistory = false;
-            if (!root.daemon.showReceive)
-                root.daemon.startReceiving();
+            root.daemon.receiveChosen = true;
         }
     }
 
@@ -66,7 +65,7 @@ Row {
         selected: !root.daemon.showReceive && !root.daemon.showHistory
         onClicked: {
             root.daemon.showHistory = false;
-            root.daemon.stopReceiving();
+            root.daemon.receiveChosen = false;
         }
     }
 

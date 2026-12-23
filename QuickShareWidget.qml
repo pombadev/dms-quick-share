@@ -10,7 +10,7 @@ PluginComponent {
     readonly property var daemon: PluginService.pluginDaemonInstances["quickShare"] ?? null
     readonly property bool sharing: (daemon?.activeCount ?? 0) > 0
     readonly property bool asking: (daemon?.waitingCount ?? 0) > 0
-    readonly property bool receiving: daemon?.receiving ?? false
+    readonly property bool receiving: daemon?.receivingForNow ?? false
     readonly property bool available: (daemon?.ready ?? false) && daemon.effectiveVisible
 
     readonly property string progressText: sharing && daemon.activeProgress > 0 ? Math.floor(daemon.activeProgress * 100) + "%" : ""
@@ -55,5 +55,5 @@ PluginComponent {
     ccWidgetPrimaryText: I18n.trFor("quickShare", "Quick Share")
     ccWidgetSecondaryText: statusText
     ccWidgetIsActive: available
-    onCcWidgetToggled: root.daemon?.toggleReceiving()
+    onCcWidgetToggled: root.daemon?.setReceiving(!root.daemon.receiving)
 }
