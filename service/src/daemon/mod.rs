@@ -216,6 +216,9 @@ impl Daemon {
             Request::ChangeSettings { settings } => {
                 let settings = self.state.settings.changed_by(settings)?;
                 settings::save(&settings)?;
+                if settings.visible != self.state.settings.visible {
+                    self.set_receiving(false);
+                }
                 self.state.settings = settings;
                 if !self.state.settings.history && !self.history.entries.is_empty() {
                     self.forget_history(None);

@@ -44,9 +44,6 @@
   "Visible to nearby devices": {
     "Visible to nearby devices": "Visible pour les appareils à proximité"
   },
-  "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.": {
-    "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.": "Permet aux appareils de votre réseau, ou proches de vous si le Bluetooth est activé, de trouver cet ordinateur. Vous devez toujours accepter chaque transfert, sauf ceux des appareils que vous acceptez toujours."
-  },
   "Name shown to others": {
     "Name shown to others": "Nom visible par les autres"
   },
@@ -233,9 +230,6 @@
   "Nearby devices see this computer as “%1”": {
     "Nearby devices see this computer as “%1”": "Les appareils à proximité voient cet ordinateur sous le nom « %1 »"
   },
-  "Hidden from nearby devices": {
-    "Hidden from nearby devices": "Masqué pour les appareils à proximité"
-  },
   "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.": {
     "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.": "Une autre application, comme Packet, utilise peut-être ce port. Fermez-la ou choisissez un autre port dans les paramètres du plugin."
   },
@@ -319,5 +313,11 @@
   },
   "Back to the top": {
     "Back to the top": "Revenir en haut"
+  },
+  "Receiving is off. Press Receive to turn it on for 10 minutes.": {
+    "Receiving is off. Press Receive to turn it on for 10 minutes.": "La réception est désactivée. Appuyez sur Recevoir pour l'activer pendant 10 minutes."
+  },
+  "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": {
+    "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": "Permet aux appareils de votre réseau, ou proches de vous si le Bluetooth est activé, de trouver cet ordinateur et de demander à partager. Vous devez toujours accepter chaque transfert, sauf ceux des appareils que vous acceptez toujours. Si c'est désactivé, vous ne pouvez recevoir qu'après avoir appuyé sur Recevoir."
   }
 }

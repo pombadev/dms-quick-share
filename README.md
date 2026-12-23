@@ -32,8 +32,9 @@ Packet uses the same port by default, so close it or pick another port in the pl
 ## Use
 
 - **Receive:** accept from the notification or the popout. Check that the PIN matches the other device.
-- **Receive mode:** click **Receive** in the popout to be visible for 10 minutes, like the Receive screen on a phone.
-  With the visibility switch off, this is the only time others can find the computer.
+- **Receiving only when you want:** turn off the switch in the popout. Nobody can then find this computer or send it
+  anything, until you click **Receive**, which allows it for 10 minutes. With the switch on, receiving always works and
+  there's no Receive button.
 - **Send:** click the bar icon and choose files, send the clipboard, or drop files on the icon. Then pick a device.
   The phone has to be visible to everyone in its own Quick Share settings.
 - **Not on the same network? (experimental)** With Bluetooth on, nearby devices are listed anyway, and phones can find
@@ -44,7 +45,6 @@ Packet uses the same port by default, so close it or pick another port in the pl
   network, and never for transfers over Bluetooth.
 - **History:** past transfers are kept on this computer only. You can remove them or turn this off in the settings.
 - **Only some networks:** name the connections to use in the settings, for example to leave out a VPN.
-- **Hide:** the switch in the popout, or the Control Center tile.
 
 From scripts or keybinds:
 

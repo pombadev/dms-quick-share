@@ -44,7 +44,8 @@ PluginComponent {
 
     property double receiveUntil: 0
     property int receiveSecondsLeft: 0
-    readonly property bool receiving: receiveSecondsLeft > 0
+    // Pointless while always visible, so it isn't shown then
+    readonly property bool receiving: receiveSecondsLeft > 0 && !wantVisible
 
     // "away" and "returning" while a transfer has moved this computer's Wi-Fi to another device's network
     property string wifiState: ""

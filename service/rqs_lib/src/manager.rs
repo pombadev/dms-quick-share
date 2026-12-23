@@ -5,6 +5,7 @@ use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::broadcast::Sender;
 use tokio::sync::mpsc::Receiver;
+use tokio::sync::watch;
 use tokio::time::{Instant, timeout, timeout_at};
 use tokio_util::sync::CancellationToken;
 
@@ -14,7 +15,7 @@ use crate::hdl::network_change::{
     hand_over, introduced_endpoint, is_anyone_expected, read_short_frame,
 };
 use crate::hdl::interfaces;
-use crate::hdl::{BluetoothOrigin, BoxedLink, bluetooth, InboundRequest, OutboundPayload, OutboundRequest, TransferState};
+use crate::hdl::{BluetoothOrigin, BoxedLink, bluetooth, InboundRequest, OutboundPayload, OutboundRequest, TransferState, Visibility};
 use crate::utils::RemoteDeviceInfo;
 
 const INNER_NAME: &str = "TcpServer";
@@ -58,6 +59,7 @@ pub struct TcpServer {
     tcp_listener: TcpListener,
     sender: Sender<ChannelMessage>,
     connect_receiver: Receiver<SendInfo>,
+    visibility: watch::Receiver<Visibility>,
 }
 
 impl TcpServer {
@@ -66,12 +68,14 @@ impl TcpServer {
         tcp_listener: TcpListener,
         sender: Sender<ChannelMessage>,
         connect_receiver: Receiver<SendInfo>,
+        visibility: watch::Receiver<Visibility>,
     ) -> Result<Self, anyhow::Error> {
         Ok(Self {
             endpoint_id,
             tcp_listener,
             sender,
             connect_receiver,
+            visibility,
         })
     }
 
@@ -109,7 +113,8 @@ impl TcpServer {
                     match r {
                         Ok((socket, remote_addr)) => {
                             trace!("{INNER_NAME}: new client: {remote_addr}");
-                            tokio::spawn(receive_over_network(socket, remote_addr, self.sender.clone()));
+                            let is_open = is_open(*self.visibility.borrow());
+                            tokio::spawn(receive_over_network(socket, remote_addr, self.sender.clone(), is_open));
                         }
                         Err(err) => {
                             error!("{INNER_NAME}: error accepting: {}", err);
@@ -206,15 +211,24 @@ impl TcpServer {
     }
 }
 
+/// While hidden, nobody gets to ask anything, even those who still know the address.
+fn is_open(visibility: Visibility) -> bool {
+    // Most tests stay hidden, so that they aren't announced on the real network
+    let is_test = cfg!(debug_assertions) && std::env::var_os("QSHARE_OPEN_WHILE_HIDDEN").is_some();
+    visibility != Visibility::Invisible || is_test
+}
+
 async fn receive_over_network(
     mut socket: TcpStream,
     address: SocketAddr,
     sender: Sender<ChannelMessage>,
+    is_open: bool,
 ) {
-    let is_welcome = socket
-        .local_addr()
-        .is_ok_and(|it| interfaces::may_use(it.ip()));
-    // A network made for one transfer isn't one of the chosen ones
+    let is_welcome = is_open
+        && socket
+            .local_addr()
+            .is_ok_and(|it| interfaces::may_use(it.ip()));
+    // A transfer that began over Bluetooth may still continue here, also on a network made just for it
     if !is_welcome && !is_anyone_expected() {
         return;
     }
@@ -379,7 +393,7 @@ mod tests {
         tokio::spawn(async move {
             loop {
                 let (socket, address) = listener.accept().await.unwrap();
-                tokio::spawn(receive_over_network(socket, address, sender.clone()));
+                tokio::spawn(receive_over_network(socket, address, sender.clone(), true));
             }
         });
 

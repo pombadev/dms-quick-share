@@ -26,8 +26,16 @@ impl Helper {
     }
 
     fn start_with(name: &str, more: &[&str]) -> Self {
+        Self::launch(name, more, true)
+    }
+
+    fn launch(name: &str, more: &[&str], open_while_hidden: bool) -> Self {
         let dir = TempDir::new().unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_qshare"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_qshare"));
+        if open_while_hidden {
+            command.env("QSHARE_OPEN_WHILE_HIDDEN", "1");
+        }
+        let mut child = command
             .args(["engine", "--name", name, "--hidden", "--no-bluetooth", "--dir"])
             .arg(dir.path())
             .args(more)
@@ -215,6 +223,29 @@ fn only_chosen_network_connections_are_used() {
     sender.send_files(&here, &[&file]);
     here.answer("accept");
     here.wait_phase("finished");
+}
+
+#[test]
+fn nobody_can_ask_while_hidden() {
+    let mut sender = Helper::start("sender");
+    let file = sender.dir.path().join("a.txt");
+    fs::write(&file, "a").unwrap();
+    // Being visible only on loopback keeps this off the real network
+    let mut receiver = Helper::launch("receiver", &["--interface", "lo"], false);
+
+    sender.send_files(&receiver, &[&file]);
+    sender.wait_phase("failed");
+    assert!(receiver.events.try_iter().next().is_none(), "nobody should be asked");
+
+    receiver.command(json!({"cmd": "set_visible", "value": true}));
+    std::thread::sleep(Duration::from_millis(200));
+    sender.send_files(&receiver, &[&file]);
+    receiver.wait_phase("waiting");
+
+    receiver.command(json!({"cmd": "set_visible", "value": false}));
+    std::thread::sleep(Duration::from_millis(200));
+    sender.send_files(&receiver, &[&file]);
+    sender.wait_phase("failed");
 }
 
 #[test]

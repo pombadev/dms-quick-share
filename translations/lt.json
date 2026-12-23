@@ -44,9 +44,6 @@
   "Visible to nearby devices": {
     "Visible to nearby devices": "Matomas netoliese esantiems įrenginiams"
   },
-  "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.": {
-    "Lets devices on your network, or near you when Bluetooth is on, find this computer. You still have to accept every transfer, except from devices you always accept from.": "Leidžia jūsų tinklo įrenginiams, o įjungus „Bluetooth“ ir esantiems netoliese, rasti šį kompiuterį. Kiekvieną siuntimą vis tiek turėsite priimti, išskyrus iš visada priimamų įrenginių."
-  },
   "Name shown to others": {
     "Name shown to others": "Kitiems rodomas pavadinimas"
   },
@@ -233,9 +230,6 @@
   "Nearby devices see this computer as “%1”": {
     "Nearby devices see this computer as “%1”": "Netoliese esantys įrenginiai šį kompiuterį mato kaip „%1“"
   },
-  "Hidden from nearby devices": {
-    "Hidden from nearby devices": "Paslėptas nuo netoliese esančių įrenginių"
-  },
   "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.": {
     "Another app, such as Packet, may be using this port. Close it, or pick another port in the plugin settings.": "Šį prievadą gali naudoti kita programa, pvz., „Packet“. Uždarykite ją arba pasirinkite kitą prievadą papildinio nustatymuose."
   },
@@ -319,5 +313,11 @@
   },
   "Back to the top": {
     "Back to the top": "Grįžti į viršų"
+  },
+  "Receiving is off. Press Receive to turn it on for 10 minutes.": {
+    "Receiving is off. Press Receive to turn it on for 10 minutes.": "Gavimas išjungtas. Paspauskite „Gauti“, kad įjungtumėte jį 10 minučių."
+  },
+  "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": {
+    "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": "Leidžia jūsų tinklo įrenginiams, o įjungus „Bluetooth“ ir esantiems netoliese, rasti šį kompiuterį ir prašyti pasidalyti. Kiekvieną siuntimą vis tiek turėsite priimti, išskyrus iš visada priimamų įrenginių. Kai išjungta, gauti galite tik paspaudę „Gauti“."
   }
 }

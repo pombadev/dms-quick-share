@@ -13,7 +13,7 @@ Row {
         property string iconName
         property bool selected
 
-        width: root.width / 3
+        width: root.width / (root.daemon.wantVisible ? 2 : 3)
         height: 60
         radius: Theme.cornerRadiusL
         Accessible.name: label
@@ -50,6 +50,7 @@ Row {
     }
 
     Tab {
+        visible: !root.daemon.wantVisible
         label: I18n.trFor("quickShare", "Receive")
         iconName: "download"
         selected: root.daemon.receiving && !root.daemon.showHistory

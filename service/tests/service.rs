@@ -201,6 +201,7 @@ impl Drop for Desk {
 fn command(address: &str, home: &TempDir) -> Command {
     let mut command = Command::new(QSHARE);
     command
+        .env("QSHARE_OPEN_WHILE_HIDDEN", "1")
         .env("QSHARE_NEIGHBOURS", home.path().join("neighbours"))
         .env("DBUS_SESSION_BUS_ADDRESS", address)
         .env("HOME", home.path())
@@ -367,6 +368,12 @@ fn receive_mode_makes_a_hidden_computer_visible() {
     desk.run(&["receive", "toggle"]);
     let state = desk.state();
     assert_eq!((&state["visible"], &state["receive_until"]), (&json!(false), &json!(0)));
+
+    desk.run(&["receive"]);
+    desk.run(&["visible", "on"]);
+    desk.run(&["visible", "off"]);
+    let state = desk.state();
+    assert_eq!((&state["visible"], &state["receive_until"]), (&json!(false), &json!(0)), "off means off");
 }
 
 #[test]
