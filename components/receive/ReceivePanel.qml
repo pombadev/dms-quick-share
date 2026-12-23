@@ -12,49 +12,72 @@ StyledRect {
     readonly property bool isOn: daemon.receiving
     readonly property string title: isOn ? I18n.trFor("quickShare", "Ready to receive") : I18n.trFor("quickShare", "Receiving is off")
 
+    readonly property string hint: isOn ? I18n.trFor("quickShare", "Click to turn off") : I18n.trFor("quickShare", "Click to turn on")
+
+    function toggle() {
+        daemon.setReceiving(!isOn);
+    }
+
     height: compact ? compactRow.height + Theme.spacingM * 2 : column.implicitHeight + Theme.spacingXL * 2
     radius: Theme.cornerRadiusXL
     color: Theme.cardSurface
 
-    Item {
+    StyledButton {
         id: compactRow
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: Theme.spacingL
-        anchors.rightMargin: Theme.spacingL
-        height: Math.max(compactIcon.height, compactToggle.height)
+        height: Math.max(compactIcon.height, compactLabels.implicitHeight)
         visible: root.compact
+        color: "transparent"
+        Accessible.name: root.title
+        Accessible.description: root.hint
+        onClicked: root.toggle()
 
-        DIcon {
+        Rectangle {
             id: compactIcon
             anchors.left: parent.left
+            anchors.leftMargin: Theme.spacingL
             anchors.verticalCenter: parent.verticalCenter
-            name: "computer"
-            size: Theme.iconSize
-            color: Theme.primary
+            width: 44
+            height: 44
+            radius: 14
+            color: root.isOn ? Theme.primary : Theme.surfaceContainerHighest
+            border.width: compactRow.hovered || compactRow.visualFocus ? 2 : 0
+            border.color: Theme.primaryContainer
+
+            DIcon {
+                anchors.centerIn: parent
+                name: "computer"
+                size: Theme.iconSize
+                color: root.isOn ? Theme.onPrimary : Theme.surfaceVariantText
+            }
         }
 
-        StyledText {
+        Column {
+            id: compactLabels
             anchors.left: compactIcon.right
             anchors.leftMargin: Theme.spacingM
-            anchors.right: compactToggle.left
-            anchors.rightMargin: Theme.spacingS
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.title
-            elide: Text.ElideRight
-            font.pixelSize: Theme.fontSizeMedium
-            font.weight: Font.Medium
-            color: Theme.surfaceText
-        }
-
-        DToggle {
-            id: compactToggle
             anchors.right: parent.right
+            anchors.rightMargin: Theme.spacingL
             anchors.verticalCenter: parent.verticalCenter
-            checked: root.isOn
-            Accessible.name: I18n.trFor("quickShare", "Receive")
-            onToggled: checked => root.daemon.setReceiving(checked)
+
+            StyledText {
+                width: parent.width
+                text: root.title
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontSizeMedium
+                font.weight: Font.Medium
+                color: Theme.surfaceText
+            }
+
+            StyledText {
+                width: parent.width
+                text: root.hint
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.primary
+            }
         }
     }
 
@@ -115,12 +138,27 @@ StyledRect {
                 }
             }
 
-            Rectangle {
+            StyledButton {
+                id: beaconButton
                 anchors.centerIn: parent
-                width: 64
-                height: 64
-                radius: 22
+                width: 72
+                height: 72
+                radius: 24
+                scale: pressed ? 0.92 : hovered || visualFocus ? 1.08 : 1
                 color: root.isOn ? Theme.primary : Theme.surfaceContainerHighest
+                border.width: visualFocus ? 2 : 0
+                border.color: Theme.surfaceText
+                Accessible.name: root.title
+                Accessible.description: root.hint
+                onClicked: root.toggle()
+
+                Behavior on scale {
+                    enabled: !Theme.reduceMotion
+                    NumberAnimation {
+                        duration: 120
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 DIcon {
                     anchors.centerIn: parent
@@ -129,6 +167,14 @@ StyledRect {
                     color: root.isOn ? Theme.onPrimary : Theme.surfaceVariantText
                 }
             }
+        }
+
+        StyledText {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: root.hint
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.primary
         }
 
         StyledText {
@@ -148,13 +194,6 @@ StyledRect {
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.surfaceVariantText
-        }
-
-        DToggle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            checked: root.isOn
-            Accessible.name: I18n.trFor("quickShare", "Receive")
-            onToggled: checked => root.daemon.setReceiving(checked)
         }
 
         StyledText {

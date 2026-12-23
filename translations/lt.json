@@ -322,5 +322,11 @@
   },
   "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": {
     "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": "Tada jūsų tinklo įrenginiai, o įjungus „Bluetooth“ ir esantys netoliese, bet kada gali rasti šį kompiuterį ir prašyti pasidalyti. Kai išjungta, gavimą įjungiate iššokančiajame lange, ir jis išsijungia savaime. Kiekvieną siuntimą vis tiek turėsite priimti, išskyrus iš visada priimamų įrenginių."
+  },
+  "Click to turn on": {
+    "Click to turn on": "Spustelėkite, kad įjungtumėte"
+  },
+  "Click to turn off": {
+    "Click to turn off": "Spustelėkite, kad išjungtumėte"
   }
 }

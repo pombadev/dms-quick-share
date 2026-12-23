@@ -322,5 +322,11 @@
   },
   "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": {
     "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, you turn receiving on in the popout, and it turns itself off again. You still have to accept every transfer, except from devices you always accept from.": "Dispositivos na sua rede, ou perto de você com o Bluetooth ligado, podem então encontrar este computador e pedir para compartilhar a qualquer momento. Quando desativado, você ativa o recebimento na janela, e ele se desativa sozinho. Você ainda precisa aceitar cada transferência, exceto de dispositivos que sempre aceita."
+  },
+  "Click to turn on": {
+    "Click to turn on": "Clique para ativar"
+  },
+  "Click to turn off": {
+    "Click to turn off": "Clique para desativar"
   }
 }

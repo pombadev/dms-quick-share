@@ -31,7 +31,7 @@ Packet uses the same port by default, so close it or pick another port in the pl
 
 ## Use
 
-- **Receive:** open the **Receive** tab and turn it on. Devices can then find this computer and ask to share. It turns off
+- **Receive:** open the **Receive** tab and click the computer. Devices can then find this computer and ask to share. It turns off
   10 minutes after you close the popout, and while it's off nobody can send you anything. Accept from the notification
   or the popout, and check that the PIN matches the other device. The Control Center tile does the same, and the
   settings can allow receiving all the time.
