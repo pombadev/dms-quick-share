@@ -3,7 +3,7 @@
 Send and receive files, links and text with Android phones (Quick Share), Packet, rquickshare
 and other computers running this plugin.
 
-![Choosing a device to send to, an incoming request, a transfer in progress, and the history](screenshot.png)
+![Ready to receive, choosing a device to send to, an incoming request, and a transfer in progress](screenshot.png)
 
 ## Setup
 
