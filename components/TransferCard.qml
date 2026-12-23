@@ -90,7 +90,7 @@ StyledRect {
         switch (content) {
         case "files":
             const names = files.length === 1 ? Format.baseName(files[0]) : I18n.trFor("quickShare", "%1 files").arg(files.length);
-            return names + (total > 0 && phase !== "active" ? " · " + Format.bytes(total) : "");
+            return names + (total > 0 && phase !== "active" ? " · " + Format.bytes(total).replace(" ", "\u00a0") : "");
         case "wifi":
             return I18n.trFor("quickShare", "Wi-Fi network %1").arg(ssid);
         default:

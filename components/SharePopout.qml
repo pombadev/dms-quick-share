@@ -133,8 +133,11 @@ PopoutComponent {
             }
 
             DFlickable {
+                id: transferList
+                readonly property bool hasMoreBelow: contentY + height < contentHeight - Theme.spacingL
+
                 width: parent.width
-                height: Math.min(contentHeight, 460)
+                height: Math.min(contentHeight, root.daemon.hasStaged ? 460 : 520)
                 contentHeight: transferColumn.implicitHeight
                 visible: root.daemon.transfers.count > 0 && !root.daemon.showHistory
                 clip: true
@@ -151,6 +154,30 @@ PopoutComponent {
                             width: transferColumn.width
                             daemon: root.daemon
                         }
+                    }
+                }
+
+                NumberAnimation {
+                    id: scrollDown
+                    target: transferList
+                    property: "contentY"
+                    duration: Theme.reduceMotion ? 0 : 250
+                    easing.type: Easing.OutCubic
+                }
+
+                DActionButton {
+                    parent: transferList
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.spacingS
+                    visible: transferList.hasMoreBelow
+                    iconName: "keyboard_arrow_down"
+                    iconColor: Theme.onPrimary
+                    backgroundColor: Theme.primary
+                    tooltipText: I18n.trFor("quickShare", "Show more")
+                    onClicked: {
+                        scrollDown.to = Math.min(transferList.contentY + transferList.height * 0.8, transferList.contentHeight - transferList.height);
+                        scrollDown.restart();
                     }
                 }
             }

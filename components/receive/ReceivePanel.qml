@@ -7,18 +7,62 @@ StyledRect {
 
     required property var daemon
     property bool live: true
+    readonly property bool compact: daemon.transfers.count > 0
 
     readonly property string timeLeft: {
         const seconds = daemon.receiveSecondsLeft;
         return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     }
 
-    height: column.implicitHeight + Theme.spacingXL * 2
+    height: compact ? compactRow.height + Theme.spacingM * 2 : column.implicitHeight + Theme.spacingXL * 2
     radius: Theme.cornerRadiusXL
     color: Theme.cardSurface
 
+    Item {
+        id: compactRow
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: Theme.spacingL
+        anchors.rightMargin: Theme.spacingL
+        height: Math.max(compactIcon.height, compactStop.height)
+        visible: root.compact
+
+        DIcon {
+            id: compactIcon
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            name: "computer"
+            size: Theme.iconSize
+            color: Theme.primary
+        }
+
+        StyledText {
+            anchors.left: compactIcon.right
+            anchors.leftMargin: Theme.spacingM
+            anchors.right: compactStop.left
+            anchors.rightMargin: Theme.spacingS
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.trFor("quickShare", "Ready to receive")
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontSizeMedium
+            font.weight: Font.Medium
+            color: Theme.surfaceText
+        }
+
+        DButton {
+            id: compactStop
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            variant: "outlined"
+            text: I18n.trFor("quickShare", "Stop") + " · " + root.timeLeft
+            onClicked: root.daemon.stopReceiving()
+        }
+    }
+
     Column {
         id: column
+        visible: !root.compact
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
