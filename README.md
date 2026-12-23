@@ -63,8 +63,7 @@ dms ipc call quickShare status
   with Location on, 2 MB/s with it off.
 - Joining the temporary network usually takes about 5 seconds, but has taken 34. With Location off on the other device
   it often fails at first and is retried, which can take up to 40 seconds.
-- Sharing this way with phones that aren't from Samsung hasn't been tried yet. Neither has the case where this computer
-  has to make the temporary network.
+- The case where this computer has to make the temporary network hasn't been tried yet.
 - Folders can't be sent. Zip them first.
 - "Contacts only" and "Your devices" visibility need a Google account and aren't supported.
 
