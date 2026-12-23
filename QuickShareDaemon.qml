@@ -414,6 +414,8 @@ PluginComponent {
             if ((pluginData[here] ?? defaultOf(here)) !== value)
                 PluginService.savePluginData("quickShare", here, value);
         }
+        // These came from the service, so sending them back could only undo a newer change
+        settingsTimer.stop();
     }
 
     function defaultOf(setting) {
