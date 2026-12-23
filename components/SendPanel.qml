@@ -9,6 +9,7 @@ Column {
     required property var daemon
 
     readonly property bool hasFiles: daemon.stagedFiles.length > 0
+    readonly property bool hasFolders: daemon.stagedFiles.some(Format.isFolder)
     readonly property bool compact: daemon.transfers.count > 0
 
     function kindLabel(kind) {
@@ -93,14 +94,12 @@ Column {
                 }
             }
 
-            StyledText {
-                width: parent.width
-                visible: !root.compact
-                horizontalAlignment: Text.AlignHCenter
-                text: I18n.trFor("quickShare", "You can also drop files on the bar icon.")
-                wrapMode: Text.WordWrap
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceVariantText
+            DButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                variant: "text"
+                iconName: "folder"
+                text: I18n.trFor("quickShare", "Choose a folder")
+                onClicked: root.daemon.chooseFolder()
             }
         }
     }
@@ -156,7 +155,7 @@ Column {
                     StyledText {
                         width: parent.width
                         visible: root.hasFiles
-                        text: root.daemon.stagedFiles.length === 1 ? Format.baseName(root.daemon.stagedFiles[0]) : I18n.trFor("quickShare", "%1 files").arg(root.daemon.stagedFiles.length)
+                        text: root.daemon.describeFiles(root.daemon.stagedFiles) + (root.hasFolders ? " · " + I18n.trFor("quickShare", "folders are sent as zip files") : "")
                         textFormat: Text.PlainText
                         elide: Text.ElideMiddle
                         font.pixelSize: Theme.fontSizeSmall

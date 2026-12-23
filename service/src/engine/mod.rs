@@ -5,6 +5,7 @@
 
 mod devices;
 mod neighbours;
+mod packing;
 pub mod protocol;
 pub mod service;
 mod speed;

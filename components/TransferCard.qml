@@ -52,6 +52,8 @@ StyledRect {
 
     readonly property string status: {
         switch (phase) {
+        case "packing":
+            return I18n.trFor("quickShare", "Zipping…") + (total > 0 ? " " + progressText : "");
         case "connecting":
             return route === "bluetooth" ? I18n.trFor("quickShare", "Connecting over Bluetooth…") : I18n.trFor("quickShare", "Connecting…");
         case "waiting":
@@ -71,8 +73,8 @@ StyledRect {
     readonly property string summary: {
         switch (content) {
         case "files":
-            const names = files.length === 1 ? Format.baseName(files[0]) : I18n.trFor("quickShare", "%1 files").arg(files.length);
-            return names + (total > 0 && phase !== "active" ? " · " + Format.bytes(total).replace(" ", "\u00a0") : "");
+            const names = daemon.describeFiles(files);
+            return names + (total > 0 && phase !== "active" && phase !== "packing" ? " · " + Format.bytes(total).replace(" ", "\u00a0") : "");
         case "wifi":
             return I18n.trFor("quickShare", "Wi-Fi network %1").arg(ssid);
         default:
@@ -161,7 +163,7 @@ StyledRect {
                 DActionButton {
                     id: closeButton
                     anchors.centerIn: parent
-                    visible: root.phase === "active"
+                    visible: root.phase === "active" || root.phase === "packing"
                     iconName: "close"
                     tooltipText: I18n.trFor("quickShare", "Cancel")
                     onClicked: root.daemon.cancel(root.transferId)

@@ -194,9 +194,6 @@
   "Files": {
     "Files": "Failai"
   },
-  "You can also drop files on the bar icon.": {
-    "You can also drop files on the bar icon.": "Failus taip pat galite nutempti ant juostos piktogramos."
-  },
   "Selected files": {
     "Selected files": "Pasirinkti failai"
   },
@@ -328,5 +325,20 @@
   },
   "Click to turn off": {
     "Click to turn off": "Spustelėkite, kad išjungtumėte"
+  },
+  "%1 items": {
+    "%1 items": "Elementų: %1"
+  },
+  "Choose a folder to share": {
+    "Choose a folder to share": "Pasirinkite aplanką, kuriuo dalytis"
+  },
+  "Zipping…": {
+    "Zipping…": "Glaudinama…"
+  },
+  "folders are sent as zip files": {
+    "folders are sent as zip files": "aplankai siunčiami kaip ZIP failai"
+  },
+  "Choose a folder": {
+    "Choose a folder": "Pasirinkti aplanką"
   }
 }

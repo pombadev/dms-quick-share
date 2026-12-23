@@ -35,7 +35,7 @@ Packet uses the same port by default, so close it or pick another port in the pl
   10 minutes after you close the popout, and while it's off nobody can send you anything. Accept from the notification
   or the popout, and check that the PIN matches the other device. The Control Center tile does the same, and the
   settings can allow receiving all the time.
-- **Send:** click the bar icon and choose files, send the clipboard, or drop files on the icon. Then pick a device.
+- **Send:** click the bar icon and choose files or a folder, send the clipboard, or drop files on the icon. Then pick a device.
   The phone has to be visible to everyone in its own Quick Share settings.
 - **Not on the same network? (experimental)** With Bluetooth on, nearby devices are listed anyway, and phones can find
   this computer. Texts, links and small files go over Bluetooth. For larger files, one of the two makes a temporary
@@ -64,7 +64,8 @@ dms ipc call quickShare status
 - Joining the temporary network usually takes about 5 seconds, but has taken 34. With Location off on the other device
   it often fails at first and is retried, which can take up to 40 seconds.
 - The case where this computer has to make the temporary network hasn't been tried yet.
-- Folders can't be sent. Zip them first.
+- Folders arrive as zip files, because Quick Share only sends files. While zipping, this computer needs up to as much
+  free space as the folder takes.
 - "Contacts only" and "Your devices" visibility need a Google account and aren't supported.
 
 ## How it works

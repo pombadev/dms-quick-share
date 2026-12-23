@@ -194,9 +194,6 @@
   "Files": {
     "Files": "Pliki"
   },
-  "You can also drop files on the bar icon.": {
-    "You can also drop files on the bar icon.": "Możesz też upuścić pliki na ikonę paska."
-  },
   "Selected files": {
     "Selected files": "Wybrane pliki"
   },
@@ -328,5 +325,20 @@
   },
   "Click to turn off": {
     "Click to turn off": "Kliknij, aby wyłączyć"
+  },
+  "%1 items": {
+    "%1 items": "Elementy: %1"
+  },
+  "Choose a folder to share": {
+    "Choose a folder to share": "Wybierz folder do udostępnienia"
+  },
+  "Zipping…": {
+    "Zipping…": "Pakowanie…"
+  },
+  "folders are sent as zip files": {
+    "folders are sent as zip files": "foldery są wysyłane jako pliki zip"
+  },
+  "Choose a folder": {
+    "Choose a folder": "Wybierz folder"
   }
 }

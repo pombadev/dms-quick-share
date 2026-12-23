@@ -94,6 +94,8 @@ pub enum Direction {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
+    /// Putting folders in zip files, which is what `done` and `total` are about until it's over
+    Packing,
     Connecting,
     /// Waiting for a person to accept: here when receiving, on the other device when sending
     Waiting,
@@ -129,7 +131,7 @@ pub struct Transfer {
     pub device_kind: DeviceKind,
     pub pin: String,
     pub content: Content,
-    /// File names while waiting, full paths once saved; full paths when sending
+    /// File names while waiting, full paths once saved; full paths when sending, where folders end with a slash
     pub files: Vec<String>,
     /// Preview until the transfer finishes, then the full text or Wi-Fi password
     pub text: String,

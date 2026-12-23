@@ -26,12 +26,23 @@ function duration(seconds) {
     return Math.floor(whole / 3600) + " h " + Math.ceil(whole % 3600 / 60) + " min";
 }
 
+// Paths of folders end with a slash
+function isFolder(path) {
+    return path.endsWith("/");
+}
+
+function withoutSlash(path) {
+    return path.replace(/\/+$/, "");
+}
+
 function baseName(path) {
-    return path.substring(path.lastIndexOf("/") + 1);
+    const plain = withoutSlash(path);
+    return plain.substring(plain.lastIndexOf("/") + 1);
 }
 
 function parentDir(path) {
-    return path.substring(0, path.lastIndexOf("/")) || "/";
+    const plain = withoutSlash(path);
+    return plain.substring(0, plain.lastIndexOf("/")) || "/";
 }
 
 function toLocalPath(urlOrPath) {
@@ -75,10 +86,12 @@ function extension(path) {
 }
 
 function isPicture(path) {
-    return PICTURES.includes(extension(path));
+    return !isFolder(path) && PICTURES.includes(extension(path));
 }
 
 function fileIcon(path) {
+    if (isFolder(path))
+        return "folder";
     const wanted = extension(path);
     return Object.keys(FILE_ICONS).find(icon => FILE_ICONS[icon].includes(wanted)) ?? "draft";
 }

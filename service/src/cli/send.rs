@@ -134,6 +134,7 @@ async fn follow(service: &QShareProxy<'_>, id: &str) -> anyhow::Result<()> {
             Some(transfer) => {
                 was_seen = true;
                 match transfer.phase {
+                    Phase::Packing => show("Zipping…".into()),
                     Phase::Connecting => show(format!("Connecting to {}…", transfer.device)),
                     Phase::Waiting => {
                         show(format!("Waiting for {} to accept. PIN {}", transfer.device, transfer.pin));

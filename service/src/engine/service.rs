@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -15,6 +16,7 @@ use tokio::sync::mpsc;
 
 use super::devices::Devices;
 use super::neighbours;
+use super::packing::{self, Parcel};
 use super::protocol::{
     Command, Content, DeviceKind, Direction, Event, Phase, Route, Transfer, WifiState,
 };
@@ -36,6 +38,13 @@ struct Tracked {
     transfer: Transfer,
     last_sent: Instant,
     speed: Speed,
+    packing: Option<Packing>,
+}
+
+/// Kept for as long as the transfer, because its files are sent from the parcel
+struct Packing {
+    parcel: Parcel,
+    stop: Arc<AtomicBool>,
 }
 
 type Transfers = Arc<Mutex<HashMap<String, Tracked>>>;
@@ -51,6 +60,7 @@ pub struct Service {
 
 impl Service {
     pub async fn start(config: Config, events: mpsc::UnboundedSender<Event>) -> anyhow::Result<Self> {
+        packing::delete_leftovers();
         let mut rqs = RQS::new(
             visibility(config.visible),
             Some(config.port.into()),
@@ -86,6 +96,7 @@ impl Service {
 
     pub async fn stop(&mut self) {
         let _ = tokio::time::timeout(Duration::from_secs(2), self.rqs.stop()).await;
+        self.transfers.lock().unwrap().clear();
     }
 
     pub async fn handle(&mut self, command: Command) -> anyhow::Result<()> {
@@ -136,8 +147,14 @@ impl Service {
         self.next_id += 1;
         let id = id.unwrap_or_else(|| format!("out-{}", self.next_id));
 
+        let packing = match &payload {
+            OutboundPayload::Files(files) if files.iter().any(|it| packing::is_folder(it)) => {
+                Some(Packing { parcel: Parcel::new(self.next_id)?, stop: Arc::default() })
+            }
+            _ => None,
+        };
         let (content, files, text) = match &payload {
-            OutboundPayload::Files(files) => (Content::Files, files.clone(), String::new()),
+            OutboundPayload::Files(files) => (Content::Files, files.iter().map(shown_path).collect(), String::new()),
             OutboundPayload::Text { text, text_type } => (
                 if *text_type == TextPayloadType::Url { Content::Url } else { Content::Text },
                 vec![],
@@ -147,7 +164,7 @@ impl Service {
         let transfer = Transfer {
             id: id.clone(),
             direction: Direction::Out,
-            phase: Phase::Connecting,
+            phase: if packing.is_some() { Phase::Packing } else { Phase::Connecting },
             route: Route::Network,
             device: name.clone(),
             device_kind: DeviceKind::Unknown,
@@ -161,11 +178,25 @@ impl Service {
             speed: 0,
             hardware: String::new(),
         };
+        let place = packing.as_ref().map(|it| (it.parcel.path.clone(), it.stop.clone()));
         self.transfers.lock().unwrap().insert(
             id.clone(),
-            Tracked { transfer: transfer.clone(), last_sent: Instant::now(), speed: Speed::default() },
+            Tracked { transfer: transfer.clone(), last_sent: Instant::now(), speed: Speed::default(), packing },
         );
         let _ = self.events.send(Event::Transfer(transfer));
+
+        if let (Some((parcel, stop)), OutboundPayload::Files(files)) = (place, &payload) {
+            let packer = Packer { id, transfers: self.transfers.clone(), events: self.events.clone() };
+            let (files, outgoing) = (files.clone(), self.outgoing.clone());
+            tokio::spawn(async move {
+                let id = packer.id.clone();
+                if let Some(files) = packer.pack(files, parcel, stop).await {
+                    let ob = OutboundPayload::Files(files);
+                    let _ = outgoing.send(SendInfo { id, name, addr: device, ob }).await;
+                }
+            });
+            return Ok(());
+        }
 
         self.outgoing
             .send(SendInfo { id, name, addr: device, ob: payload })
@@ -174,8 +205,13 @@ impl Service {
     }
 
     fn act(&self, id: String, action: TransferAction) -> anyhow::Result<()> {
-        if !self.transfers.lock().unwrap().contains_key(&id) {
-            bail!("That transfer is already over");
+        match self.transfers.lock().unwrap().get(&id) {
+            None => bail!("That transfer is already over"),
+            Some(Tracked { transfer, packing: Some(packing), .. }) if transfer.phase == Phase::Packing => {
+                packing.stop.store(true, Ordering::Relaxed);
+                return Ok(());
+            }
+            Some(_) => {}
         }
         self.rqs
             .message_sender
@@ -183,6 +219,65 @@ impl Service {
             .context("The sharing service has stopped")?;
         Ok(())
     }
+}
+
+/// Turns the folders of one transfer into zip files, away from the threads that move data
+struct Packer {
+    id: String,
+    transfers: Transfers,
+    events: mpsc::UnboundedSender<Event>,
+}
+
+impl Packer {
+    /// Returns what to send, or nothing when the transfer is over already.
+    async fn pack(self, files: Vec<String>, parcel: PathBuf, stop: Arc<AtomicBool>) -> Option<Vec<String>> {
+        let work = move || {
+            let packed = packing::pack_folders(&files, &parcel, &stop, |done, total| self.show(done, total));
+            self.settle(packed, &stop)
+        };
+        tokio::task::spawn_blocking(work).await.ok().flatten()
+    }
+
+    fn show(&self, done: u64, total: u64) {
+        let mut transfers = self.transfers.lock().unwrap();
+        let Some(tracked) = transfers.get_mut(&self.id) else { return };
+        (tracked.transfer.done, tracked.transfer.total) = (done, total);
+        if tracked.last_sent.elapsed() >= PROGRESS_INTERVAL {
+            tracked.last_sent = Instant::now();
+            let _ = self.events.send(Event::Transfer(tracked.transfer.clone()));
+        }
+    }
+
+    fn settle(&self, packed: anyhow::Result<Vec<String>>, stop: &AtomicBool) -> Option<Vec<String>> {
+        let mut transfers = self.transfers.lock().unwrap();
+        let tracked = transfers.get_mut(&self.id)?;
+        (tracked.transfer.done, tracked.transfer.total) = (0, 0);
+        let result = if stop.load(Ordering::Relaxed) {
+            tracked.transfer.phase = Phase::Cancelled;
+            None
+        } else {
+            match packed {
+                Ok(files) => {
+                    tracked.transfer.phase = Phase::Connecting;
+                    Some(files)
+                }
+                Err(e) => {
+                    let _ = self.events.send(Event::Error { message: format!("{e:#}") });
+                    tracked.transfer.phase = Phase::Failed;
+                    None
+                }
+            }
+        };
+        let _ = self.events.send(Event::Transfer(tracked.transfer.clone()));
+        if result.is_none() {
+            transfers.remove(&self.id);
+        }
+        result
+    }
+}
+
+fn shown_path(file: &String) -> String {
+    if packing::is_folder(file) { format!("{}/", file.trim_end_matches('/')) } else { file.clone() }
 }
 
 fn visibility(visible: bool) -> Visibility {
@@ -201,7 +296,11 @@ pub fn readable_files(files: Vec<String>) -> anyhow::Result<Vec<String>> {
     for file in &files {
         let path = Path::new(file);
         if path.is_dir() {
-            bail!("{file} is a folder; only files can be sent");
+            std::fs::read_dir(path).with_context(|| format!("Can't read {file}"))?;
+            if path.file_name().is_none() {
+                bail!("{file} can't be sent. Pick a folder inside it.");
+            }
+            continue;
         }
         std::fs::File::open(path).with_context(|| format!("Can't read {file}"))?;
         if !path.is_file() {
@@ -312,12 +411,17 @@ fn apply_message(
         },
         last_sent: Instant::now(),
         speed: Speed::default(),
+        packing: None,
     });
 
     let phase_changed = tracked.transfer.phase != phase;
     tracked.transfer.phase = phase;
     if let Some(metadata) = message.metadata {
+        let folders = tracked.packing.is_some().then(|| tracked.transfer.files.clone());
         apply_metadata(&mut tracked.transfer, metadata);
+        if let Some(folders) = folders {
+            tracked.transfer.files = folders;
+        }
     }
     if phase_changed && phase == Phase::Waiting && tracked.transfer.direction == Direction::In {
         tracked.transfer.hardware = neighbours::hardware_of(id).unwrap_or_default();

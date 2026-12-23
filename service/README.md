@@ -86,7 +86,8 @@ The DMS plugin in [the folder above](..) is a complete example.
 - This computer only makes such a network itself when receiving. When sending, the phone has to.
 - With `interfaces` set, only those network connections are used. If none of them exists, nothing is reachable over the
   network. Bluetooth and the temporary networks aren't affected.
-- Folders can't be sent. Zip them first.
+- Folders are sent as zip files, made in `~/.cache/qshare` and deleted after the transfer. Links inside them aren't
+  followed.
 - "Contacts only" and "Your devices" visibility need a Google account and aren't supported.
 
 ## How it works

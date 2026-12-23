@@ -39,6 +39,7 @@ impl Helper {
             .args(["engine", "--name", name, "--hidden", "--no-bluetooth", "--dir"])
             .arg(dir.path())
             .args(more)
+            .env("XDG_CACHE_HOME", dir.path().join("cache"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -248,17 +249,93 @@ fn nobody_can_ask_while_hidden() {
     sender.wait_phase("failed");
 }
 
+impl Helper {
+    /// The zip files kept for transfers. They go right after the final event.
+    fn wait_until_parcels_are_gone(&self) {
+        let parcels = self.dir.path().join("cache/qshare/outgoing");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while fs::read_dir(&parcels).unwrap().next().is_some() {
+            assert!(Instant::now() < deadline, "a zip file was left behind");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[test]
+fn folders_arrive_as_zip_files() {
+    let (mut alice, mut bob) = (Helper::start("Alice"), Helper::start("Bob"));
+    let source = TempDir::new().unwrap();
+    let trip = source.path().join("Trip");
+    fs::create_dir_all(trip.join("day 1")).unwrap();
+    fs::write(trip.join("day 1/a.txt"), "hello").unwrap();
+    let note = source.path().join("note.txt");
+    fs::write(&note, "n").unwrap();
+
+    alice.send_files(&bob, &[&note, &trip]);
+    let shown = json!([note, format!("{}/", trip.display())]);
+    assert_eq!(alice.wait_phase("packing")["files"], shown);
+    assert_eq!(bob.answer("accept")["files"], json!(["note.txt", "Trip.zip"]));
+    bob.wait_phase("finished");
+    assert_eq!(alice.wait_phase("finished")["files"], shown, "it should be possible to send it again");
+    assert_eq!(bob.saved_files(), ["Trip.zip", "note.txt"]);
+    let mut zip = zip::ZipArchive::new(fs::File::open(bob.dir.path().join("Trip.zip")).unwrap()).unwrap();
+    assert_eq!(std::io::read_to_string(zip.by_name("Trip/day 1/a.txt").unwrap()).unwrap(), "hello");
+    alice.wait_until_parcels_are_gone();
+
+    alice.send_files(&bob, &[&trip]);
+    bob.answer("reject");
+    alice.wait_phase("rejected");
+    alice.wait_until_parcels_are_gone();
+}
+
+#[test]
+fn zipping_can_be_cancelled_and_leaves_nothing() {
+    let mut alice = Helper::start("Alice");
+    let source = TempDir::new().unwrap();
+    let huge = source.path().join("Huge");
+    fs::create_dir(&huge).unwrap();
+    sparse_file(&huge.join("zeros"), 200 << 30);
+
+    let send = json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "x", "files": [huge]});
+    alice.command(send.clone());
+    let packing = alice.wait(|e| e["phase"] == "packing" && e["done"].as_u64() > Some(0));
+    assert_eq!(packing["total"], 200u64 << 30);
+    alice.command(json!({"cmd": "cancel", "id": packing["id"]}));
+    alice.wait_phase("cancelled");
+    alice.wait_until_parcels_are_gone();
+
+    alice.command(send);
+    alice.wait(|e| e["phase"] == "packing" && e["done"].as_u64() > Some(0));
+    alice.stdin = None;
+    alice.child.wait().unwrap();
+    alice.wait_until_parcels_are_gone();
+}
+
+#[test]
+fn an_unreadable_file_stops_the_folder() {
+    let mut alice = Helper::start("Alice");
+    let source = TempDir::new().unwrap();
+    let secret = source.path().join("Mixed/secret");
+    fs::create_dir(source.path().join("Mixed")).unwrap();
+    fs::write(&secret, "x").unwrap();
+    fs::set_permissions(&secret, std::os::unix::fs::PermissionsExt::from_mode(0)).unwrap();
+    alice.command(json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "x", "files": [source.path().join("Mixed")]}));
+    let error = alice.wait(|e| e["event"] == "error");
+    assert!(error["message"].as_str().unwrap().contains("secret"), "{error}");
+    alice.wait_phase("failed");
+    alice.wait_until_parcels_are_gone();
+}
+
 #[test]
 fn problems_are_reported() {
     let mut alice = Helper::start("Alice");
     let file = alice.dir.path().join("x.txt");
     fs::write(&file, b"x").unwrap();
-    let folder = alice.dir.path().to_owned();
 
     alice.command(json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "Gone", "files": [file]}));
     assert_eq!(alice.wait_phase("failed")["device"], "Gone");
     for bad in [
-        json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "x", "files": [folder]}),
+        json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "x", "files": ["/"]}),
         json!({"cmd": "send_files", "device": "127.0.0.1:1", "name": "x", "files": ["/nope"]}),
         json!({"cmd": "accept", "id": "nope"}),
         json!({"cmd": "nope"}),

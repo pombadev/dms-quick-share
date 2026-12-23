@@ -22,7 +22,7 @@ Item {
     readonly property string summary: {
         switch (content) {
         case "files":
-            return files.length === 1 ? Format.baseName(files[0]) : I18n.trFor("quickShare", "%1 files").arg(files.length);
+            return daemon.describeFiles(files);
         case "wifi":
             return I18n.trFor("quickShare", "Wi-Fi network %1").arg(ssid);
         default:

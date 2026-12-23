@@ -220,13 +220,31 @@ PluginComponent {
     }
 
     function stageFiles(urlsOrPaths) {
-        const paths = Array.from(urlsOrPaths, Format.toLocalPath).filter(path => path !== "");
-        if (paths.length === 0)
+        const isNew = path => path !== "" && !stagedFiles.some(it => Format.withoutSlash(it) === path);
+        const given = Array.from(urlsOrPaths, it => Format.withoutSlash(Format.toLocalPath(it))).filter(path => path !== "");
+        const paths = Array.from(new Set(given)).filter(isNew);
+        if (given.length === 0)
             return false;
         receiveChosen = false;
         stagedText = "";
-        stagedFiles = Array.from(new Set(stagedFiles.concat(paths)));
+        stagedFiles = stagedFiles.concat(paths);
+        if (paths.length > 0)
+            markFolders(paths);
         return true;
+    }
+
+    function markFolders(paths) {
+        Proc.runCommand(null, ["find", "-L"].concat(paths, ["-maxdepth", "0", "-type", "d"]), stdout => {
+            const folders = (stdout || "").split("\n");
+            stagedFiles = stagedFiles.map(it => folders.includes(it) ? it + "/" : it);
+        });
+    }
+
+    function describeFiles(files) {
+        if (files.length === 1)
+            return Format.baseName(files[0]);
+        const text = files.some(Format.isFolder) ? I18n.trFor("quickShare", "%1 items") : I18n.trFor("quickShare", "%1 files");
+        return text.arg(files.length);
     }
 
     function stageText(text) {
@@ -255,6 +273,10 @@ PluginComponent {
 
     function chooseFiles() {
         filePicker.open();
+    }
+
+    function chooseFolder() {
+        folderPicker.open();
     }
 
     function sendStagedTo(deviceId) {
@@ -565,6 +587,17 @@ PluginComponent {
         browserTitle: I18n.trFor("quickShare", "Choose files to share")
         browserType: "quickShare"
         multiple: true
+        onAccepted: paths => {
+            if (root.stageFiles(paths))
+                root.openPopout();
+        }
+    }
+
+    FileBrowserModal {
+        id: folderPicker
+        browserTitle: I18n.trFor("quickShare", "Choose a folder to share")
+        browserType: "quickShare"
+        mode: "openFolder"
         onAccepted: paths => {
             if (root.stageFiles(paths))
                 root.openPopout();
