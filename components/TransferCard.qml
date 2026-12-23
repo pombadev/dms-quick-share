@@ -25,16 +25,12 @@ StyledRect {
 
     readonly property var files: JSON.parse(filesJson)
     readonly property bool incoming: direction === "in"
-    readonly property bool isFinal: Format.isFinal(phase)
     readonly property bool needsAnswer: incoming && phase === "waiting"
-    readonly property bool received: incoming && phase === "finished"
-    readonly property bool isLink: content === "url" && Format.isWebLink(text)
 
     readonly property bool isPreparing: phase === "connecting" || isChangingNetwork
     readonly property bool isJoining: route === "joining_network" || route === "joining_slow_network"
     readonly property bool isChangingNetwork: phase === "active" && (route === "asking_for_network" || route === "making_network" || isJoining)
     property bool onSlowBand: false
-    readonly property bool canSendAgain: !incoming && isFinal && phase !== "finished"
     readonly property string speedText: {
         if (speed <= 0 || done >= total)
             return "";
@@ -60,7 +56,7 @@ StyledRect {
             return route === "bluetooth" ? I18n.trFor("quickShare", "Connecting over Bluetooth…") : I18n.trFor("quickShare", "Connecting…");
         case "waiting":
             return incoming ? I18n.trFor("quickShare", "Wants to share with you") : I18n.trFor("quickShare", "Waiting for them to accept");
-        case "active":
+        default:
             if (route === "asking_for_network")
                 return I18n.trFor("quickShare", "Asking for a direct Wi-Fi connection…");
             if (route === "making_network")
@@ -68,24 +64,10 @@ StyledRect {
             if (isJoining)
                 return I18n.trFor("quickShare", "Switching to its Wi-Fi…");
             return progressText + (speedText || routeText);
-        case "finished":
-            return incoming ? I18n.trFor("quickShare", "Received") : I18n.trFor("quickShare", "Sent");
-        case "rejected":
-            return I18n.trFor("quickShare", "Declined");
-        case "cancelled":
-            return I18n.trFor("quickShare", "Cancelled");
-        default:
-            return I18n.trFor("quickShare", "Stopped before it finished");
         }
     }
 
-    readonly property string bubbleMood: {
-        if (phase === "finished")
-            return "done";
-        if (isFinal)
-            return "failed";
-        return phase === "active" || phase === "connecting" ? "working" : "idle";
-    }
+    readonly property string bubbleMood: phase === "waiting" ? "idle" : "working"
     readonly property string summary: {
         switch (content) {
         case "files":
@@ -179,10 +161,10 @@ StyledRect {
                 DActionButton {
                     id: closeButton
                     anchors.centerIn: parent
-                    visible: root.isFinal || root.phase === "active"
+                    visible: root.phase === "active"
                     iconName: "close"
-                    tooltipText: root.isFinal ? I18n.trFor("quickShare", "Remove from list") : I18n.trFor("quickShare", "Cancel")
-                    onClicked: root.isFinal ? root.daemon.removeTransfer(root.transferId) : root.daemon.cancel(root.transferId)
+                    tooltipText: I18n.trFor("quickShare", "Cancel")
+                    onClicked: root.daemon.cancel(root.transferId)
                 }
             }
         }
@@ -212,7 +194,7 @@ StyledRect {
                 visible: root.content === "files" && root.files.length > 0
                 tileSize: 52
                 files: root.files.slice(0, 1)
-                showPictures: !root.incoming || root.phase === "finished"
+                showPictures: !root.incoming
             }
 
             StyledText {
@@ -272,7 +254,7 @@ StyledRect {
         Row {
             anchors.right: parent.right
             spacing: Theme.spacingS
-            visible: root.needsAnswer || root.received || root.canSendAgain || (root.phase === "waiting" && !root.incoming)
+            visible: root.phase === "waiting"
 
             DButton {
                 visible: root.phase === "waiting" && !root.incoming
@@ -292,33 +274,6 @@ StyledRect {
                 visible: root.needsAnswer
                 text: I18n.trFor("quickShare", "Accept")
                 onClicked: alwaysToggle.checked ? root.daemon.alwaysAccept(root.transferId) : root.daemon.accept(root.transferId)
-            }
-
-            DButton {
-                visible: root.canSendAgain
-                variant: "tonal"
-                text: I18n.trFor("quickShare", "Try again")
-                onClicked: root.daemon.stageAgain(root.transferId, root.content, root.files, root.text)
-            }
-
-            DButton {
-                visible: root.received && root.content === "files"
-                text: I18n.trFor("quickShare", "Show in folder")
-                onClicked: root.daemon.openFolder(root.files[0])
-            }
-
-            DButton {
-                visible: root.received && root.content !== "files" && root.text !== ""
-                variant: root.isLink ? "text" : "tonal"
-                text: root.content === "wifi" ? I18n.trFor("quickShare", "Copy password") : I18n.trFor("quickShare", "Copy")
-                onClicked: root.daemon.copyText(root.text)
-            }
-
-            DButton {
-                visible: root.received && root.isLink
-                variant: "tonal"
-                text: I18n.trFor("quickShare", "Open link")
-                onClicked: root.daemon.openLink(root.text)
             }
         }
     }

@@ -3,6 +3,7 @@ import qs.Common
 import qs.DCommon.Widgets
 import qs.Modules.Plugins
 import "./receive"
+import "./Format.js" as Format
 
 PopoutComponent {
     id: root
@@ -134,10 +135,11 @@ PopoutComponent {
 
             DFlickable {
                 id: transferList
-                readonly property bool hasMoreBelow: contentY + height < contentHeight - Theme.spacingL
+                readonly property bool isScrollable: contentHeight > height
+                readonly property bool isAtEnd: contentY + height >= contentHeight - Theme.spacingL
 
                 width: parent.width
-                height: Math.min(contentHeight, root.daemon.hasStaged ? 460 : 520)
+                height: Math.min(contentHeight, 400)
                 contentHeight: transferColumn.implicitHeight
                 visible: root.daemon.transfers.count > 0 && !root.daemon.showHistory
                 clip: true
@@ -152,33 +154,36 @@ PopoutComponent {
 
                         TransferCard {
                             width: transferColumn.width
+                            visible: !Format.isFinal(phase)
                             daemon: root.daemon
                         }
+                    }
+
+                    RecentTransfers {
+                        width: parent.width
+                        visible: root.daemon.finishedCount > 0 && root.daemon.waitingCount === 0
+                        daemon: root.daemon
                     }
                 }
 
                 NumberAnimation {
-                    id: scrollDown
+                    id: scrolling
                     target: transferList
                     property: "contentY"
                     duration: Theme.reduceMotion ? 0 : 250
                     easing.type: Easing.OutCubic
                 }
+            }
 
-                DActionButton {
-                    parent: transferList
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: Theme.spacingS
-                    visible: transferList.hasMoreBelow
-                    iconName: "keyboard_arrow_down"
-                    iconColor: Theme.onPrimary
-                    backgroundColor: Theme.primary
-                    tooltipText: I18n.trFor("quickShare", "Show more")
-                    onClicked: {
-                        scrollDown.to = Math.min(transferList.contentY + transferList.height * 0.8, transferList.contentHeight - transferList.height);
-                        scrollDown.restart();
-                    }
+            DActionButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: transferList.visible && transferList.isScrollable
+                iconName: transferList.isAtEnd ? "keyboard_arrow_up" : "keyboard_arrow_down"
+                tooltipText: transferList.isAtEnd ? I18n.trFor("quickShare", "Back to the top") : I18n.trFor("quickShare", "Show more")
+                onClicked: {
+                    const end = transferList.contentHeight - transferList.height;
+                    scrolling.to = transferList.isAtEnd ? 0 : Math.min(transferList.contentY + transferList.height * 0.8, end);
+                    scrolling.restart();
                 }
             }
 

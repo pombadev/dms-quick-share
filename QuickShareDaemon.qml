@@ -39,6 +39,7 @@ PluginComponent {
     property alias devices: deviceModel
     property int waitingCount: 0
     property int activeCount: 0
+    property int finishedCount: 0
     property real activeProgress: 0
 
     property double receiveUntil: 0
@@ -185,6 +186,16 @@ PluginComponent {
         });
     }
 
+    function removeFinished() {
+        const finished = [];
+        for (let i = 0; i < transferModel.count; i++) {
+            const transfer = transferModel.get(i);
+            if (Format.isFinal(transfer.phase))
+                finished.push(transfer.transferId);
+        }
+        finished.forEach(removeTransfer);
+    }
+
     function stageFiles(urlsOrPaths) {
         const paths = Array.from(urlsOrPaths, Format.toLocalPath).filter(path => path !== "");
         if (paths.length === 0)
@@ -326,6 +337,7 @@ PluginComponent {
         wifiDevice = state.wifi?.device ?? "";
         waitingCount = state.waiting;
         activeCount = state.active;
+        finishedCount = state.transfers.filter(it => Format.isFinal(it.phase)).length;
         activeProgress = state.progress;
         updateModel(transferModel, "transferId", state.transfers.map(it => ({
                     "transferId": it.id,
@@ -361,6 +373,7 @@ PluginComponent {
         wifiState = "";
         waitingCount = 0;
         activeCount = 0;
+        finishedCount = 0;
         activeProgress = 0;
         transferModel.clear();
         deviceModel.clear();

@@ -281,26 +281,8 @@
   "Switching to its Wi-Fi…": {
     "Switching to its Wi-Fi…": "Persijungiama į jo „Wi-Fi“…"
   },
-  "Received": {
-    "Received": "Gauta"
-  },
-  "Sent": {
-    "Sent": "Išsiųsta"
-  },
-  "Declined": {
-    "Declined": "Atmesta"
-  },
-  "Cancelled": {
-    "Cancelled": "Atšaukta"
-  },
-  "Stopped before it finished": {
-    "Stopped before it finished": "Sustojo nebaigus"
-  },
   "PIN %1": {
     "PIN %1": "PIN %1"
-  },
-  "Remove from list": {
-    "Remove from list": "Pašalinti iš sąrašo"
   },
   "Cancel": {
     "Cancel": "Atšaukti"
@@ -331,5 +313,11 @@
   },
   "Show more": {
     "Show more": "Rodyti daugiau"
+  },
+  "Recent": {
+    "Recent": "Naujausi"
+  },
+  "Back to the top": {
+    "Back to the top": "Grįžti į viršų"
   }
 }

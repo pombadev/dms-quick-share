@@ -281,26 +281,8 @@
   "Switching to its Wi-Fi…": {
     "Switching to its Wi-Fi…": "Passage sur son Wi-Fi…"
   },
-  "Received": {
-    "Received": "Reçu"
-  },
-  "Sent": {
-    "Sent": "Envoyé"
-  },
-  "Declined": {
-    "Declined": "Refusé"
-  },
-  "Cancelled": {
-    "Cancelled": "Annulé"
-  },
-  "Stopped before it finished": {
-    "Stopped before it finished": "Arrêté avant la fin"
-  },
   "PIN %1": {
     "PIN %1": "PIN %1"
-  },
-  "Remove from list": {
-    "Remove from list": "Retirer de la liste"
   },
   "Cancel": {
     "Cancel": "Annuler"
@@ -331,5 +313,11 @@
   },
   "Show more": {
     "Show more": "Afficher plus"
+  },
+  "Recent": {
+    "Recent": "Récents"
+  },
+  "Back to the top": {
+    "Back to the top": "Revenir en haut"
   }
 }
