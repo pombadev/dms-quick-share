@@ -55,5 +55,5 @@ PluginComponent {
     ccWidgetPrimaryText: I18n.trFor("quickShare", "Quick Share")
     ccWidgetSecondaryText: statusText
     ccWidgetIsActive: available
-    onCcWidgetToggled: root.daemon?.setVisible(!root.daemon.wantVisible)
+    onCcWidgetToggled: root.daemon?.toggleReceiving()
 }

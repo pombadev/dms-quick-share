@@ -41,9 +41,6 @@
   "Choose files to share": {
     "Choose files to share": "Pasirinkite failus, kuriais dalysitės"
   },
-  "Visible to nearby devices": {
-    "Visible to nearby devices": "Matomas netoliese esantiems įrenginiams"
-  },
   "Name shown to others": {
     "Name shown to others": "Kitiems rodomas pavadinimas"
   },
@@ -317,7 +314,10 @@
   "Receiving is off. Press Receive to turn it on for 10 minutes.": {
     "Receiving is off. Press Receive to turn it on for 10 minutes.": "Gavimas išjungtas. Paspauskite „Gauti“, kad įjungtumėte jį 10 minučių."
   },
-  "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": {
-    "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": "Leidžia jūsų tinklo įrenginiams, o įjungus „Bluetooth“ ir esantiems netoliese, rasti šį kompiuterį ir prašyti pasidalyti. Kiekvieną siuntimą vis tiek turėsite priimti, išskyrus iš visada priimamų įrenginių. Kai išjungta, gauti galite tik paspaudę „Gauti“."
+  "Always allow receiving": {
+    "Always allow receiving": "Visada leisti gauti"
+  },
+  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": {
+    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": "Tada jūsų tinklo įrenginiai, o įjungus „Bluetooth“ ir esantys netoliese, bet kada gali rasti šį kompiuterį ir prašyti pasidalyti. Kai išjungta, jie tai gali tik 10 minučių po to, kai paspaudžiate „Gauti“. Kiekvieną siuntimą vis tiek turėsite priimti, išskyrus iš visada priimamų įrenginių."
   }
 }

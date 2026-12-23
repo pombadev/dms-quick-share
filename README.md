@@ -31,10 +31,9 @@ Packet uses the same port by default, so close it or pick another port in the pl
 
 ## Use
 
-- **Receive:** accept from the notification or the popout. Check that the PIN matches the other device.
-- **Receiving only when you want:** turn off the switch in the popout. Nobody can then find this computer or send it
-  anything, until you click **Receive**, which allows it for 10 minutes. With the switch on, receiving always works and
-  there's no Receive button.
+- **Receive:** click **Receive** in the popout. For 10 minutes, devices can find this computer and ask to share. The rest
+  of the time nobody can. Accept from the notification or the popout, and check that the PIN matches the other device.
+  The Control Center tile does the same, and the settings can allow it all the time.
 - **Send:** click the bar icon and choose files, send the clipboard, or drop files on the icon. Then pick a device.
   The phone has to be visible to everyone in its own Quick Share settings.
 - **Not on the same network? (experimental)** With Bluetooth on, nearby devices are listed anyway, and phones can find

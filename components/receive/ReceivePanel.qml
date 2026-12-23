@@ -54,6 +54,7 @@ StyledRect {
             id: compactStop
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            visible: root.daemon.receiving
             variant: "outlined"
             text: I18n.trFor("quickShare", "Stop") + " · " + root.timeLeft
             onClicked: root.daemon.stopReceiving()
@@ -153,6 +154,7 @@ StyledRect {
 
         DButton {
             anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.daemon.receiving
             variant: "outlined"
             text: I18n.trFor("quickShare", "Stop") + " · " + root.timeLeft
             onClicked: root.daemon.stopReceiving()

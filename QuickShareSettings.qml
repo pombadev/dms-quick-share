@@ -14,9 +14,9 @@ PluginSettings {
 
     ToggleSetting {
         settingKey: "visible"
-        label: I18n.trFor("quickShare", "Visible to nearby devices")
-        description: I18n.trFor("quickShare", "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.")
-        defaultValue: true
+        label: I18n.trFor("quickShare", "Always allow receiving")
+        description: I18n.trFor("quickShare", "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.")
+        defaultValue: false
     }
 
     StringSetting {

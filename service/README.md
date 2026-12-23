@@ -19,6 +19,7 @@ sudo make install PREFIX=/usr UNITDIR=/usr/lib/systemd/user    # or for everyone
 The service starts by itself when something uses it. To be reachable from login on:
 
 ```sh
+qshare visible on
 systemctl --user enable --now qshare
 ```
 
@@ -31,8 +32,8 @@ another port with `qshare settings port 9301`.
 qshare send photo.jpg --to "My phone"    # asks which device when --to is left out
 qshare send --text "https://example.org"
 qshare devices
-qshare receive                           # visible for ten minutes
-qshare visible on                        # on | off | toggle
+qshare receive                           # allow receiving for ten minutes
+qshare visible on                        # allow it all the time: on | off | toggle
 qshare accept                            # or decline, cancel
 qshare status --follow                   # --format text | json | waybar
 qshare settings                          # visible, name, download_dir, port, interfaces, bluetooth, notifications, history

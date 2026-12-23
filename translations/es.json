@@ -41,9 +41,6 @@
   "Choose files to share": {
     "Choose files to share": "Elige archivos para compartir"
   },
-  "Visible to nearby devices": {
-    "Visible to nearby devices": "Visible para dispositivos cercanos"
-  },
   "Name shown to others": {
     "Name shown to others": "Nombre que ven los demás"
   },
@@ -317,7 +314,10 @@
   "Receiving is off. Press Receive to turn it on for 10 minutes.": {
     "Receiving is off. Press Receive to turn it on for 10 minutes.": "La recepción está desactivada. Pulsa Recibir para activarla durante 10 minutos."
   },
-  "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": {
-    "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": "Permite que los dispositivos de tu red, o los cercanos si el Bluetooth está activado, encuentren este ordenador y pidan compartir. Tendrás que aceptar cada transferencia, salvo las de dispositivos que aceptas siempre. Si está desactivado, solo puedes recibir después de pulsar Recibir."
+  "Always allow receiving": {
+    "Always allow receiving": "Permitir siempre la recepción"
+  },
+  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": {
+    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": "Los dispositivos de tu red, o los cercanos si el Bluetooth está activado, podrán encontrar este ordenador y pedir compartir en cualquier momento. Si está desactivado, solo podrán durante 10 minutos después de que pulses Recibir. Tendrás que aceptar cada transferencia, salvo las de dispositivos que aceptas siempre."
   }
 }

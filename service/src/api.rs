@@ -99,7 +99,7 @@ pub struct HistoryEntry {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            visible: true,
+            visible: false,
             name: String::new(),
             download_dir: String::new(),
             port: 9300,

@@ -27,7 +27,7 @@ PluginComponent {
     property bool showHistory: false
     property int historyRevision: 0
     property var history: []
-    readonly property bool wantVisible: serviceSettings?.visible ?? true
+    readonly property bool wantVisible: serviceSettings?.visible ?? false
 
     property bool ready: false
     property string deviceName: ""
@@ -44,8 +44,10 @@ PluginComponent {
 
     property double receiveUntil: 0
     property int receiveSecondsLeft: 0
-    // Pointless while always visible, so it isn't shown then
+    // When it's always on, there's no countdown
     readonly property bool receiving: receiveSecondsLeft > 0 && !wantVisible
+    property bool receiveChosen: false
+    readonly property bool showReceive: !showHistory && (receiving || (wantVisible && receiveChosen))
 
     // "away" and "returning" while a transfer has moved this computer's Wi-Fi to another device's network
     property string wifiState: ""
@@ -80,8 +82,10 @@ PluginComponent {
             request("history");
     }
     onOpenPopoutsChanged: {
-        if (openPopouts === 0)
+        if (openPopouts === 0) {
             showHistory = false;
+            receiveChosen = false;
+        }
     }
     onDiscoveringChanged: {
         deviceModel.clear();
@@ -108,16 +112,30 @@ PluginComponent {
 
     function startReceiving() {
         clearStaged();
+        if (wantVisible) {
+            receiveChosen = true;
+            return;
+        }
         request("set_receiving", {
             "value": true
         });
     }
 
     function stopReceiving() {
+        receiveChosen = false;
         if (receiving)
             request("set_receiving", {
                 "value": false
             });
+    }
+
+    function toggleReceiving() {
+        if (wantVisible)
+            setVisible(false);
+        else if (receiving)
+            stopReceiving();
+        else
+            startReceiving();
     }
 
     function updateReceiveCountdown() {
@@ -400,7 +418,7 @@ PluginComponent {
 
     function defaultOf(setting) {
         return ({
-                "visible": true,
+                "visible": false,
                 "port": "9300",
                 "useBluetooth": true,
                 "keepHistory": true

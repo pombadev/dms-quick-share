@@ -41,9 +41,6 @@
   "Choose files to share": {
     "Choose files to share": "Escolha arquivos para compartilhar"
   },
-  "Visible to nearby devices": {
-    "Visible to nearby devices": "Visível para dispositivos próximos"
-  },
   "Name shown to others": {
     "Name shown to others": "Nome mostrado aos outros"
   },
@@ -317,7 +314,10 @@
   "Receiving is off. Press Receive to turn it on for 10 minutes.": {
     "Receiving is off. Press Receive to turn it on for 10 minutes.": "O recebimento está desativado. Pressione Receber para ativá-lo por 10 minutos."
   },
-  "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": {
-    "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": "Permite que dispositivos na sua rede, ou perto de você com o Bluetooth ligado, encontrem este computador e peçam para compartilhar. Você ainda precisa aceitar cada transferência, exceto de dispositivos que sempre aceita. Quando desativado, você só pode receber depois de pressionar Receber."
+  "Always allow receiving": {
+    "Always allow receiving": "Sempre permitir receber"
+  },
+  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": {
+    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": "Dispositivos na sua rede, ou perto de você com o Bluetooth ligado, podem então encontrar este computador e pedir para compartilhar a qualquer momento. Quando desativado, eles só podem por 10 minutos depois que você pressiona Receber. Você ainda precisa aceitar cada transferência, exceto de dispositivos que sempre aceita."
   }
 }

@@ -41,9 +41,6 @@
   "Choose files to share": {
     "Choose files to share": "Dateien zum Teilen auswählen"
   },
-  "Visible to nearby devices": {
-    "Visible to nearby devices": "Für Geräte in der Nähe sichtbar"
-  },
   "Name shown to others": {
     "Name shown to others": "Name für andere"
   },
@@ -317,7 +314,10 @@
   "Receiving is off. Press Receive to turn it on for 10 minutes.": {
     "Receiving is off. Press Receive to turn it on for 10 minutes.": "Empfang ist aus. Drücke „Empfangen“, um ihn für 10 Minuten einzuschalten."
   },
-  "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": {
-    "Lets devices on your network, or near you when Bluetooth is on, find this computer and ask to share. You still have to accept every transfer, except from devices you always accept from. When this is off, you can only receive after pressing Receive.": "Geräte in deinem Netzwerk, bei eingeschaltetem Bluetooth auch in deiner Nähe, können diesen Computer finden und anfragen. Du musst weiterhin jede Übertragung annehmen, außer von Geräten, von denen du immer annimmst. Ist dies aus, kannst du nur empfangen, nachdem du „Empfangen“ gedrückt hast."
+  "Always allow receiving": {
+    "Always allow receiving": "Empfang immer erlauben"
+  },
+  "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": {
+    "Devices on your network, or near you when Bluetooth is on, can then find this computer and ask to share at any time. When this is off, they only can for 10 minutes after you press Receive. You still have to accept every transfer, except from devices you always accept from.": "Geräte in deinem Netzwerk, bei eingeschaltetem Bluetooth auch in deiner Nähe, können diesen Computer dann jederzeit finden und anfragen. Ist dies aus, geht das nur 10 Minuten lang, nachdem du „Empfangen“ gedrückt hast. Du musst weiterhin jede Übertragung annehmen, außer von Geräten, von denen du immer annimmst."
   }
 }

@@ -40,15 +40,6 @@ PopoutComponent {
             daemon.openPopouts--;
     }
 
-    headerActions: Component {
-        DToggle {
-            checked: root.daemon?.wantVisible ?? false
-            enabled: !!root.daemon
-            Accessible.name: I18n.trFor("quickShare", "Visible to nearby devices")
-            onToggled: checked => root.daemon.setVisible(checked)
-        }
-    }
-
     Loader {
         width: parent.width
         active: !!root.daemon
@@ -189,14 +180,14 @@ PopoutComponent {
 
             ReceivePanel {
                 width: parent.width
-                visible: root.daemon.ready && root.daemon.receiving && !root.daemon.showHistory
+                visible: root.daemon.ready && root.daemon.showReceive
                 live: root.isOpen
                 daemon: root.daemon
             }
 
             SendPanel {
                 width: parent.width
-                visible: root.daemon.ready && !root.daemon.receiving && !root.daemon.showHistory
+                visible: root.daemon.ready && !root.daemon.showReceive && !root.daemon.showHistory
                 daemon: root.daemon
             }
 

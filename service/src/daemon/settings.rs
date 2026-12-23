@@ -90,7 +90,7 @@ mod tests {
     #[test]
     fn changes_are_partial_and_checked() {
         let settings = Settings::default().changed_by(json!({"name": "Desk", "port": 0})).unwrap();
-        assert_eq!((settings.name.as_str(), settings.port, settings.visible), ("Desk", 0, true));
+        assert_eq!((settings.name.as_str(), settings.port, settings.visible), ("Desk", 0, false));
         for bad in [
             json!({"port": 70000}),
             json!({"port": "9300"}),
